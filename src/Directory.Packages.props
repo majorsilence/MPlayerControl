@@ -5,10 +5,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Asp.Versioning.Mvc" Version="10.0.0" />
-    <PackageVersion Include="Avalonia" Version="12.0.2" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.0.2" />
+    <PackageVersion Include="Avalonia" Version="12.1.1" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageVersion Include="Avalonia.Diagnostics" Version="11.2.3" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.0.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.1" />
     <PackageVersion Include="coverlet.collector" Version="10.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.7" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.7" />
@@ -26,11 +26,10 @@
     <PackageVersion Include="UUIDNext" Version="4.2.4" />
   </ItemGroup>
   <ItemGroup>
-    <PackageVersion Include="Majorsilence.Forms" Version="26.0.32" />
-    <PackageVersion Include="Majorsilence.Forms.Avalonia" Version="26.0.32" />
-    <!-- Uno backend for Majorsilence.Media.PlayerControls consumers, see src/Majorsilence.Media.PlayerControls/README.md.
-         Majorsilence.Forms.WinForms is documented there too but isn't on nuget.org yet, so it
-         has no pinned version here until it ships. -->
-    <PackageVersion Include="Majorsilence.Forms.Uno" Version="26.0.32" />
+    <PackageVersion Include="Majorsilence.Forms" Version="26.12.1" />
+    <PackageVersion Include="Majorsilence.Forms.Avalonia" Version="26.12.1" />
+    <PackageVersion Include="Majorsilence.Forms.Skia" Version="26.12.1" />
+    <!-- Uno backend for Majorsilence.Media.PlayerControls consumers, see src/Majorsilence.Media.PlayerControls/README.md. -->
+    <PackageVersion Include="Majorsilence.Forms.Uno" Version="26.12.1" />
   </ItemGroup>
 </Project>
