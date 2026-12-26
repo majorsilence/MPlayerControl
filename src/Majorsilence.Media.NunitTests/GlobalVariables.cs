@@ -99,7 +99,7 @@ public class GlobalVariables
         else
         {
             MplayerPath = "mplayer";
-            LibMpvPath = "/usr/lib/x86_64-linux-gnu/libmpv.so.1";
+            LibMpvPath = Majorsilence.Media.Videos.PlayerDiscovery.FindLibMpv() ?? "/usr/lib/x86_64-linux-gnu/libmpv.so.2";
             FfmpegPath = "/usr/bin/ffmpeg";
             FfprobePath = "/usr/bin/ffprobe";
         }

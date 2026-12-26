@@ -19,71 +19,98 @@ along with LibImages.  If not, see <http://www.gnu.org/licenses/>.
 
 */
 
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
+using System;
+using System.Drawing;
+using System.IO;
+using Majorsilence.Forms.Drawing;
+using Majorsilence.Forms.Drawing.Drawing2D;
 
 namespace Majorsilence.Media.Images;
 
+/// <summary>
+///     Image loading and resizing.  Every method returns a new bitmap which the caller must dispose.
+/// </summary>
 public class ImageResize
 {
     /// <summary>
-    ///     Resize image and keep proportions
+    ///     Load an image from disk
     /// </summary>
     /// <param name="file">string - path to file</param>
-    /// <param name="width">int</param>
-    /// <param name="height">int</param>
-    /// <returns>Image</returns>
-    public static Image Resize(string file, int width, int height)
+    /// <returns>Bitmap</returns>
+    public static Bitmap Load(string file)
     {
-        var image = Image.Load(file);
+        if (!File.Exists(file)) throw new FileNotFoundException("Image file not found.", file);
 
-        image.Mutate(x => x
-            .Resize(width, height));
+        var image = new Bitmap(file);
+        // Bitmap does not throw for a file it cannot decode, it returns a blank 1x1 image
+        if (image.Width == 1 && image.Height == 1 && image.GetPixel(0, 0).A == 0)
+        {
+            image.Dispose();
+            throw new InvalidDataException($"Unsupported or corrupt image file: {file}");
+        }
+
         return image;
     }
 
     /// <summary>
-    ///     Resize image and keep proportions
+    ///     Resize image to the given size
     /// </summary>
-    /// <param name="imgToResize">Image</param>
+    /// <param name="file">string - path to file</param>
     /// <param name="width">int</param>
     /// <param name="height">int</param>
-    /// <returns>Image</returns>
-    public static Image Resize(Image imgToResize, int width, int height)
+    /// <returns>Bitmap</returns>
+    public static Bitmap Resize(string file, int width, int height)
     {
-        imgToResize.Mutate(x => x
-            .Resize(new ResizeOptions
-            {
-                Size = new Size(width, height),
-                Mode = ResizeMode.Stretch
-            }));
-        return imgToResize;
+        using var image = Load(file);
+        return Resize(image, width, height);
+    }
+
+    /// <summary>
+    ///     Resize image to the given size, stretching it if the proportions differ
+    /// </summary>
+    /// <param name="imgToResize">Image, left unchanged</param>
+    /// <param name="width">int</param>
+    /// <param name="height">int</param>
+    /// <returns>Bitmap</returns>
+    public static Bitmap Resize(Image imgToResize, int width, int height)
+    {
+        return new Bitmap(imgToResize, width, height);
     }
 
 
-    public static Image ResizeBlackBar(string file, int width, int height)
+    public static Bitmap ResizeBlackBar(string file, int width, int height)
     {
-        var image = Image.Load(file);
+        using var image = Load(file);
         return ResizeBlackBar(image, width, height);
     }
 
     /// <summary>
-    ///     Resize image and keep proportions
+    ///     Resize image and keep proportions, filling the rest with black
     /// </summary>
-    /// <param name="imgToResize">Image</param>
+    /// <param name="imgToResize">Image, left unchanged</param>
     /// <param name="width">int</param>
     /// <param name="height">int</param>
-    /// <returns>Image</returns>
-    public static Image ResizeBlackBar(Image imgToResize, int width, int height)
+    /// <returns>Bitmap</returns>
+    public static Bitmap ResizeBlackBar(Image imgToResize, int width, int height)
     {
         if (imgToResize == null) return null;
 
-        imgToResize.Mutate(x => x
-            .Resize(new ResizeOptions
-            {
-                Size = new Size(width, height),
-                Mode = ResizeMode.Pad
-            }));
-        return imgToResize;
+        var scale = Math.Min((double)width / imgToResize.Width, (double)height / imgToResize.Height);
+        var scaledWidth = (int)Math.Round(imgToResize.Width * scale);
+        var scaledHeight = (int)Math.Round(imgToResize.Height * scale);
+
+        var destination = new Rectangle((width - scaledWidth) / 2, (height - scaledHeight) / 2,
+            scaledWidth, scaledHeight);
+
+        var result = new Bitmap(width, height);
+        using var graphics = Graphics.FromImage(result);
+        graphics.Clear(Color.Black);
+        // mipmaps avoid aliasing when shrinking; a cubic filter is smoother when enlarging
+        graphics.InterpolationMode = scale < 1
+            ? InterpolationMode.HighQualityBilinear
+            : InterpolationMode.HighQualityBicubic;
+        graphics.DrawImage(imgToResize, destination);
+
+        return result;
     }
 }
