@@ -24,6 +24,7 @@ public class ConvertController : ControllerBase
     /// must be sent in the Post method as a header with the name "FileId".
     /// </summary>
     /// <returns></returns>
+    [HttpGet]
     public string Get()
     {
         // The purpose of this method is to permit the client to get a file id

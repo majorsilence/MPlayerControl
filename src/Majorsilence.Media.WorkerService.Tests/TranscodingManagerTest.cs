@@ -86,6 +86,7 @@ public class Tests
         {
             UploadFolder = _uploadFolder,
             ConvertedFolder = _convertedFolder,
+            ConversionType = "download",
             VideoAudioConverters = new Dictionary<VideoType, AudioType>()
             {
                 { videoType, audioType }

@@ -12,7 +12,7 @@ namespace Majorsilence.Media.TestApp
         static void Main()
         {
 
-            var player = Majorsilence.Media.Videos.PlayerFactory.Get(-1, "/usr/lib/x86_64-linux-gnu/libmpv.so.1");
+            var player = Majorsilence.Media.Videos.PlayerFactory.Get(-1, Majorsilence.Media.Videos.PlayerDiscovery.FindLibMpv());
 
 
             Majorsilence.Forms.Form frm = new Majorsilence.Forms.Form();

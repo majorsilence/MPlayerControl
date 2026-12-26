@@ -84,11 +84,8 @@ dotnet add package Majorsilence.Forms
 dotnet add package Majorsilence.Forms.WinForms
 ```
 
-> **`Majorsilence.Forms.WinForms` is Windows-only and, as of this writing, not yet published to
-> nuget.org** — build it from the `src/Majorsilence.Forms.WinForms` project in
-> [majorsilence/Majorsilence.Forms](https://github.com/majorsilence/Majorsilence.Forms) until it
-> ships, or use the Avalonia backend below in the meantime. The control code is identical either
-> way — only this selection line changes.
+> **`Majorsilence.Forms.WinForms` is Windows-only.** Use the Avalonia backend below on other
+> platforms. The control code is identical either way — only this selection line changes.
 
 ```csharp
 [STAThread]

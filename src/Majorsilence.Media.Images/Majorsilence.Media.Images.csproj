@@ -7,7 +7,7 @@
         <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="SixLabors.ImageSharp" />
+        <PackageReference Include="Majorsilence.Forms" />
     </ItemGroup>
     <ItemGroup>
         <Folder Include="Properties\" />

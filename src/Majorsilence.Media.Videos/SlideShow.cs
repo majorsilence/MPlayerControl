@@ -25,8 +25,8 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using Majorsilence.Media.Images;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
+using Majorsilence.Forms.Drawing;
+using Majorsilence.Forms.Drawing.Imaging;
 
 namespace Majorsilence.Media.Videos
 {
@@ -73,7 +73,6 @@ namespace Majorsilence.Media.Videos
         private int _fileCounter = 0;
         private List<SlideShowInfo> _files;
         private string _imageDirectory = "";
-        private string _outputFilePath;
         private int _secondsBetweenImages = 3;
         private string _videoDirectory = "";
         private string _workingDirectory = "";
@@ -102,14 +101,8 @@ namespace Majorsilence.Media.Videos
             int secondsBetweenImages)
         {
             this._files = files;
-            this._outputFilePath = outputFilePath;
             this._audioFile = audioFile;
             this._secondsBetweenImages = secondsBetweenImages;
-
-            if (File.Exists(outputFilePath))
-            {
-                File.Delete(outputFilePath);
-            }
 
             if (Directory.Exists(this._workingDirectory))
             {
@@ -134,15 +127,14 @@ namespace Majorsilence.Media.Videos
                 using (var picOriginal =
                        ImageResize.ResizeBlackBar(x.FilePath, 720, 480)) // NTSC - PAL would be 720x576;
                 {
-                    var jpgEncoder = new JpegEncoder();
-                    picOriginal.SaveAsJpeg(firstFilename, jpgEncoder);
+                    picOriginal.Save(firstFilename, ImageFormat.Jpeg);
                 }
 
                 // Create 30 (FPS) images for every second for each image
                 int imageCountPerImage = this._secondsBetweenImages * (int)FPS;
                 for (int i = 0; i < imageCountPerImage; i++)
                 {
-                    using (var pic = Image.Load(firstFilename))
+                    using (var pic = ImageResize.Load(firstFilename))
                     {
                         string secondPart = i.ToString().PadLeft(6, '0');
 
@@ -150,8 +142,7 @@ namespace Majorsilence.Media.Videos
                         {
                             string filename = Path.Combine(_imageDirectory, firstPart + "-a-" + secondPart + ".jpg");
 
-                            var jpgEncoder = new JpegEncoder();
-                            picResult.SaveAsJpeg(filename, jpgEncoder);
+                            picResult.Save(filename, ImageFormat.Jpeg);
                         }
                     }
                 }
@@ -172,7 +163,17 @@ namespace Majorsilence.Media.Videos
 
             DeleteVideoDirectory();
 
-            AddAudio();
+            // Build beside the destination, so an existing file is only replaced by a finished one
+            var partialFilePath = Path.GetFullPath(outputFilePath) + "." + Guid.NewGuid().ToString("N") + ".partial";
+            try
+            {
+                AddAudio(partialFilePath);
+                File.Move(partialFilePath, outputFilePath, true);
+            }
+            finally
+            {
+                File.Delete(partialFilePath);
+            }
 
             // Always make sure to clean up conversion files
             Directory.Delete(this._workingDirectory, true);
@@ -207,7 +208,7 @@ namespace Majorsilence.Media.Videos
         }
 
 
-        private Image SetImageEffect(SlideShowEffect effect, Image pic, int imageCountPerImage, int loopCount)
+        private Bitmap SetImageEffect(SlideShowEffect effect, Bitmap pic, int imageCountPerImage, int loopCount)
         {
             if (effect == SlideShowEffect.Swirl && EffectImage(imageCountPerImage, loopCount))
             {
@@ -292,11 +293,11 @@ namespace Majorsilence.Media.Videos
             }
         }
 
-        private void AddAudio()
+        private void AddAudio(string destination)
         {
             if (File.Exists(this._audioFile) == false)
             {
-                File.Copy(Path.Combine(_workingDirectory, "output.avi"), this._outputFilePath);
+                File.Copy(Path.Combine(_workingDirectory, "output.avi"), destination);
                 return;
             }
 
@@ -305,7 +306,7 @@ namespace Majorsilence.Media.Videos
                 // -vf harddup is needed to keep duplicates of the video when adding the audio.  Else you are going to have a huge audio/video sync problem.
 
                 mencod.Convert("\"" + Path.Combine(_workingDirectory, "output.avi") + "\" -o \"" +
-                               this._outputFilePath + "\" -vf harddup -ovc copy -oac mp3lame -audiofile \"" +
+                               destination + "\" -vf harddup -ovc copy -oac mp3lame -audiofile \"" +
                                this._audioFile + '"');
             }
         }
