@@ -73,7 +73,6 @@ namespace Majorsilence.Media.Videos
         private int _fileCounter = 0;
         private List<SlideShowInfo> _files;
         private string _imageDirectory = "";
-        private string _outputFilePath;
         private int _secondsBetweenImages = 3;
         private string _videoDirectory = "";
         private string _workingDirectory = "";
@@ -102,14 +101,8 @@ namespace Majorsilence.Media.Videos
             int secondsBetweenImages)
         {
             this._files = files;
-            this._outputFilePath = outputFilePath;
             this._audioFile = audioFile;
             this._secondsBetweenImages = secondsBetweenImages;
-
-            if (File.Exists(outputFilePath))
-            {
-                File.Delete(outputFilePath);
-            }
 
             if (Directory.Exists(this._workingDirectory))
             {
@@ -170,7 +163,17 @@ namespace Majorsilence.Media.Videos
 
             DeleteVideoDirectory();
 
-            AddAudio();
+            // Build beside the destination, so an existing file is only replaced by a finished one
+            var partialFilePath = Path.GetFullPath(outputFilePath) + "." + Guid.NewGuid().ToString("N") + ".partial";
+            try
+            {
+                AddAudio(partialFilePath);
+                File.Move(partialFilePath, outputFilePath, true);
+            }
+            finally
+            {
+                File.Delete(partialFilePath);
+            }
 
             // Always make sure to clean up conversion files
             Directory.Delete(this._workingDirectory, true);
@@ -290,11 +293,11 @@ namespace Majorsilence.Media.Videos
             }
         }
 
-        private void AddAudio()
+        private void AddAudio(string destination)
         {
             if (File.Exists(this._audioFile) == false)
             {
-                File.Copy(Path.Combine(_workingDirectory, "output.avi"), this._outputFilePath);
+                File.Copy(Path.Combine(_workingDirectory, "output.avi"), destination);
                 return;
             }
 
@@ -303,7 +306,7 @@ namespace Majorsilence.Media.Videos
                 // -vf harddup is needed to keep duplicates of the video when adding the audio.  Else you are going to have a huge audio/video sync problem.
 
                 mencod.Convert("\"" + Path.Combine(_workingDirectory, "output.avi") + "\" -o \"" +
-                               this._outputFilePath + "\" -vf harddup -ovc copy -oac mp3lame -audiofile \"" +
+                               destination + "\" -vf harddup -ovc copy -oac mp3lame -audiofile \"" +
                                this._audioFile + '"');
             }
         }

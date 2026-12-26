@@ -24,6 +24,7 @@ using System.Drawing;
 using System.IO;
 using Majorsilence.Forms.Drawing;
 using Majorsilence.Forms.Drawing.Drawing2D;
+using SkiaSharp;
 
 namespace Majorsilence.Media.Images;
 
@@ -42,14 +43,21 @@ public class ImageResize
         if (!File.Exists(file)) throw new FileNotFoundException("Image file not found.", file);
 
         var image = new Bitmap(file);
-        // Bitmap does not throw for a file it cannot decode, it returns a blank 1x1 image
-        if (image.Width == 1 && image.Height == 1 && image.GetPixel(0, 0).A == 0)
+        // Bitmap does not throw for a file it cannot decode, it returns a blank 1x1 image.
+        // A valid image can look the same, so ask the decoder about that case.
+        if (image.Width == 1 && image.Height == 1 && image.GetPixel(0, 0).A == 0 && !CanDecode(file))
         {
             image.Dispose();
             throw new InvalidDataException($"Unsupported or corrupt image file: {file}");
         }
 
         return image;
+    }
+
+    private static bool CanDecode(string file)
+    {
+        using var decoded = SKBitmap.Decode(file);
+        return decoded != null;
     }
 
     /// <summary>

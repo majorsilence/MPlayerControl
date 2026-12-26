@@ -588,7 +588,8 @@ public class Filter
         });
     }
 
-    // Gaussian blur as a horizontal then a vertical pass, repeating the edge pixels
+    // Gaussian blur as a horizontal then a vertical pass, repeating the edge pixels.
+    // Colour is weighted by alpha so that transparent pixels do not bleed into their neighbours.
     private static byte[] Blur(byte[] source, int width, int height, float sigma)
     {
         var radius = (int)Math.Ceiling(sigma * 3);
@@ -598,9 +599,9 @@ public class Filter
             total += kernel[i + radius] = (float)Math.Exp(-(i * i) / (2.0 * sigma * sigma));
         for (var i = 0; i < kernel.Length; i++) kernel[i] /= total;
 
-        byte[] Pass(byte[] input, int stepX, int stepY)
+        float[] Pass(float[] input, int stepX, int stepY)
         {
-            var output = new byte[input.Length];
+            var output = new float[input.Length];
             for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
             for (var channel = 0; channel < 4; channel++)
@@ -613,13 +614,33 @@ public class Filter
                     sum += kernel[i + radius] * input[(sy * width + sx) * 4 + channel];
                 }
 
-                output[(y * width + x) * 4 + channel] = ToByte(sum);
+                output[(y * width + x) * 4 + channel] = sum;
             }
 
             return output;
         }
 
-        return Pass(Pass(source, 1, 0), 0, 1);
+        var premultiplied = new float[source.Length];
+        for (var i = 0; i < source.Length; i += 4)
+        {
+            var alpha = source[i + 3] / 255f;
+            for (var channel = 0; channel < 3; channel++)
+                premultiplied[i + channel] = source[i + channel] * alpha;
+            premultiplied[i + 3] = source[i + 3];
+        }
+
+        var blurred = Pass(Pass(premultiplied, 1, 0), 0, 1);
+
+        var result = new byte[source.Length];
+        for (var i = 0; i < result.Length; i += 4)
+        {
+            var alpha = blurred[i + 3] / 255f;
+            for (var channel = 0; channel < 3; channel++)
+                result[i + channel] = alpha > 0 ? ToByte(blurred[i + channel] / alpha) : (byte)0;
+            result[i + 3] = ToByte(blurred[i + 3]);
+        }
+
+        return result;
     }
 
     // Ordered dither to the 216 colour web safe palette, within the part of the

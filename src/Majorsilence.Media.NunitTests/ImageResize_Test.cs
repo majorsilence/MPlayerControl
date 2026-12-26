@@ -1,7 +1,10 @@
-﻿using System.Drawing;
+﻿using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using Majorsilence.Forms.Drawing;
+using Majorsilence.Forms.Drawing.Imaging;
 using Majorsilence.Media.Images;
+using Majorsilence.Media.Videos;
 using NUnit.Framework;
 
 namespace MplayerUnitTests;
@@ -79,6 +82,60 @@ public class ImageResize_Test
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    [Test]
+    public void Load_AcceptsATransparentSinglePixel()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            using (var source = Solid(1, 1, Color.Transparent))
+                source.Save(path, ImageFormat.Png);
+
+            using var loaded = ImageResize.Load(path);
+
+            Assert.That((loaded.Width, loaded.Height, (int)loaded.GetPixel(0, 0).A), Is.EqualTo((1, 1, 0)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BlurAndSharpen_IgnoreTheColorOfTransparentPixels(bool sharpen)
+    {
+        using var image = Solid(16, 16, Color.Transparent);
+        for (var x = 0; x < 8; x++)
+        for (var y = 0; y < 16; y++)
+            image.SetPixel(x, y, Color.White);
+
+        if (sharpen) Filter.Sharpen(image, 2);
+        else Filter.GaussianBlur(image, 2);
+
+        var edge = image.GetPixel(7, 8);
+        Assert.That((edge.R, edge.G, edge.B), Is.EqualTo(((byte)255, (byte)255, (byte)255)));
+    }
+
+    [Test]
+    public void SlideShow_KeepsTheExistingFileWhenAnInputCannotBeRead()
+    {
+        var output = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(output, "previous video");
+            var files = new List<SlideShowInfo> { new(output + ".missing", SlideShowEffect.Normal) };
+
+            Assert.That(() => new SlideShow().CreateSlideShow(files, output, "", 1),
+                Throws.TypeOf<FileNotFoundException>());
+            Assert.That(File.ReadAllText(output), Is.EqualTo("previous video"));
+        }
+        finally
+        {
+            File.Delete(output);
         }
     }
 
