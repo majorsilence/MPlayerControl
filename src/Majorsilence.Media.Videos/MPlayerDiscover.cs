@@ -276,6 +276,7 @@ public class MPlayerDiscover : Discover
         }
         
         int gcd = GCD(Width, Height);
+        if (gcd == 0) return; // No video, so no aspect ratio.
 
         int aspectWidth = Width / gcd;
         int aspectHeight = Height / gcd;

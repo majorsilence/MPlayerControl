@@ -97,11 +97,13 @@ public class MPlayer : IDisposable, Player
     /// </param>
     /// <param name="positionUpdateInterval">Interval of periodical position updates</param>
     /// <param name="consoleArguments">
-    ///     Specify custom console arguments here; default "-slave -quiet -idle -v -ontop" ( do not
+    ///     Specify custom console arguments here; default "-slave -quiet -idle -msglevel global=6 -ontop" ( do not
     ///     set -vo and -wid )
+    ///     The message level is for the "EOF code" line that VideoExited depends on. "-v" prints it too, but
+    ///     makes some builds of mplayer (Ubuntu 26.04's 1.5) crash on startup.
     /// </param>
     public MPlayer(long wid, MplayerBackends backend, string mplayerPath, bool loadMplayer,
-        TimeSpan positionUpdateInterval, string consoleArguments = "-slave -quiet -idle -v -ontop")
+        TimeSpan positionUpdateInterval, string consoleArguments = "-slave -quiet -idle -msglevel global=6 -ontop")
     {
         _wid = wid;
         _fullscreen = false;
@@ -708,6 +710,9 @@ public class MPlayer : IDisposable, Player
             {
                 _finalfilecode = line.Substring("EOF code:".Length);
                 if (_finalfilecode != null) Finalfile?.Invoke(this, new MplayerEvent(_finalfilecode));
+
+                // 1 is the file playing to its end. The others are it being stopped or replaced.
+                if (_finalfilecode?.Trim() == "1") VideoExited?.Invoke(this, new MplayerEvent("Exiting File"));
             }
             else if (line.Contains("Scanning file") || line.Contains("get_path"))
             {
@@ -800,8 +805,7 @@ public class MPlayer : IDisposable, Player
             {
                 _totalTime = (int)Globals.FloatParse(line.Substring("ANS_length=".Length));
             }
-            else if (line.StartsWith("Exiting", StringComparison.Ordinal) ||
-                     line.ToLower().StartsWith("eof code", StringComparison.Ordinal))
+            else if (line.StartsWith("Exiting", StringComparison.Ordinal))
             {
                 VideoExited?.Invoke(this, new MplayerEvent("Exiting File"));
             }

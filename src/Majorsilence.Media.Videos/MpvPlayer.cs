@@ -35,6 +35,7 @@ public class MpvPlayer : IDisposable, Player
     private float _currentPosition;
 
     private readonly Timer _currentPostionTimer;
+    private bool _ended;
     private bool _fullscreen;
     private readonly Mpv _mpv;
 
@@ -149,6 +150,7 @@ public class MpvPlayer : IDisposable, Player
 
         _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "no");
 
+        _ended = false;
         CurrentStatus = MediaStatus.Playing;
     }
 
@@ -215,7 +217,9 @@ public class MpvPlayer : IDisposable, Player
 
         try
         {
-            _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "yes");
+            // mpv's property is a state, not a toggle: resuming has to set it back to "no".
+            _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING,
+                CurrentStatus == MediaStatus.Paused ? "no" : "yes");
         }
         catch (Exception ex)
         {
@@ -236,7 +240,8 @@ public class MpvPlayer : IDisposable, Player
     {
         if (CurrentStatus != MediaStatus.Stopped)
         {
-            Pause();
+            // Not Pause(), which would resume a video that is already paused.
+            _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "yes");
             Seek(0, Videos.Seek.Absolute);
         }
 
@@ -290,12 +295,14 @@ public class MpvPlayer : IDisposable, Player
     /// </summary>
     public void Mute()
     {
-        var isMuted = _mpv.GetProperty("ao-mute");
+        // "mute" is mpv's own mixer. "ao-mute" is the audio device's, and only exists while a file
+        // with sound is open, so reading it before then throws.
+        var isMuted = _mpv.GetProperty("mute");
 
         if (isMuted == "yes")
-            _mpv.SetProperty("ao-mute", MpvFormat.MPV_FORMAT_STRING, "no");
+            _mpv.SetProperty("mute", MpvFormat.MPV_FORMAT_STRING, "no");
         else
-            _mpv.SetProperty("ao-mute", MpvFormat.MPV_FORMAT_STRING, "yes");
+            _mpv.SetProperty("mute", MpvFormat.MPV_FORMAT_STRING, "yes");
     }
 
 
@@ -307,17 +314,19 @@ public class MpvPlayer : IDisposable, Player
     {
         Debug.Assert(volume >= 0 && volume <= 100);
 
-        _mpv.SetProperty("ao-volume", MpvFormat.MPV_FORMAT_STRING, volume.ToString());
+        _mpv.SetProperty("volume", MpvFormat.MPV_FORMAT_STRING, volume.ToString());
     }
 
     public void SwitchAudioTrack(int track)
     {
-        _mpv.SetProperty("ao-reload", MpvFormat.MPV_FORMAT_STRING, track.ToString());
+        _mpv.SetProperty("aid", MpvFormat.MPV_FORMAT_STRING, track.ToString(CultureInfo.InvariantCulture));
     }
 
     public void SwitchSubtitle(int sub)
     {
-        _mpv.SetProperty("sub-reload", MpvFormat.MPV_FORMAT_STRING, sub.ToString());
+        // A negative id turns subtitles off, as it does for mplayer's sub_select.
+        _mpv.SetProperty("sid", MpvFormat.MPV_FORMAT_STRING,
+            sub < 0 ? "no" : sub.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -409,6 +418,12 @@ public class MpvPlayer : IDisposable, Player
             _currentPosition = _mpv.GetPropertyFloat("time-pos");
 
             CurrentPosition?.Invoke(this, new MplayerEvent(_currentPosition));
+
+            // The "keep-open" option leaves mpv paused on the last frame instead of closing the file.
+            var ended = _mpv.TryGetProperty("eof-reached", out var eof) && eof == "yes";
+            var justEnded = ended && !_ended;
+            _ended = ended;
+            if (justEnded) VideoExited?.Invoke(this, new MplayerEvent("Exiting File"));
         }
     }
 }
