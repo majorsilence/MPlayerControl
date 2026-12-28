@@ -32,6 +32,10 @@ the sections below.
   complete example with a synced track bar, fast-forward/rewind, audio-track and subtitle
   selection, and fullscreen.
 
+- **`MediaIconButton`** and **`MediaSlider`** — the icon buttons and slider the sample player's
+  transport bar is made of: a `Button` that draws a `MediaIcon` in its text colour, and a `TrackBar`
+  drawn as a rounded track. Both follow whatever Majorsilence.Forms theme your application uses.
+
 ## Shared setup, every platform
 
 However you host it, wiring a player to the control looks the same everywhere:

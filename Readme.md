@@ -8,7 +8,18 @@ See [`src/Majorsilence.Media.PlayerControls/README.md`](src/Majorsilence.Media.P
 [`src/Majorsilence.Media.PlayerControls/examples`](src/Majorsilence.Media.PlayerControls/examples) for per-platform examples; both
 ship inside the `Majorsilence.Media.PlayerControls` NuGet package.
 
-The sample player currently supports play, pause, stop. seek and some other basic functionality. I only add new features as I require them or people send in patches.
+The sample player currently supports play, pause, stop, seek, volume, full screen, audio track and subtitle selection. Use libmpv to
+play video inside the player's window; mplayer opens a window of its own.
+
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| Left / Right | Back / forward 10 seconds |
+| Down / Up | Back / forward 1 minute |
+| M | Mute |
+| F or F11 | Full screen, Esc to leave |
+
+I only add new features as I require them or people send in patches.
 
 See examples on the wiki pages https://github.com/majorsilence/MPlayerControl/wiki.
 

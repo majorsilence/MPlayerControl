@@ -43,11 +43,37 @@ namespace Majorsilence.Media.SlideShow
 
         private void listView1_DragDrop(object sender, DragEventArgs e)
         {
-            string[] s = (string[])e.Data.GetData(DataFormats.FileDrop, false);
-            int i;
-            for (i = 0; i < s.Length; i++)
+            AddPhotos((string[])e.Data.GetData(DataFormats.FileDrop, false));
+        }
+
+        private void btnAddPhotos_Click(object sender, EventArgs e)
+        {
+            if (openPhotosDialog.ShowDialog() == Majorsilence.Forms.DialogResult.OK)
             {
-                this.AddPhotoToString(s[i]);
+                AddPhotos(openPhotosDialog.FileNames);
+            }
+        }
+
+        private void btnRemovePhotos_Click(object sender, EventArgs e)
+        {
+            foreach (ListViewItem item in listView1.SelectedItems)
+            {
+                _photoList.Remove(item.SubItems[1].Text);
+            }
+
+            this.LoadPhotosIntoListView();
+        }
+
+        private void listView1_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            btnRemovePhotos.Enabled = listView1.SelectedItems.Count > 0;
+        }
+
+        private void AddPhotos(string[] files)
+        {
+            foreach (string file in files ?? Array.Empty<string>())
+            {
+                this.AddPhotoToString(file);
             }
 
             this.LoadPhotosIntoListView();
@@ -82,13 +108,6 @@ namespace Majorsilence.Media.SlideShow
 
         private void LoadPhotosIntoListView()
         {
-
-            if (_photoList.Count <= 0)
-            {
-                MessageBox.Show("Please add photos");
-                return;
-            }
-
             listView1.Items.Clear();
             List<ListViewItem> itemList = new List<ListViewItem>();
 
@@ -99,6 +118,9 @@ namespace Majorsilence.Media.SlideShow
                 itemList.Add(item);
             }
             listView1.Items.AddRange(itemList.ToArray());
+
+            btnRemovePhotos.Enabled = listView1.SelectedItems.Count > 0;
+            CreateVideo.Enabled = _photoList.Count > 0;
         }
 
 
@@ -120,7 +142,7 @@ namespace Majorsilence.Media.SlideShow
         {
             if (openFileDialog1.ShowDialog() == Majorsilence.Forms.DialogResult.OK)
             {
-                AudioFile.Text = openFileDialog1.FileName;
+                textBoxAudio.Text = openFileDialog1.FileName;
             }
         }
 
@@ -144,24 +166,37 @@ namespace Majorsilence.Media.SlideShow
 
             DisableControls();
 
-            await StartConversionAsync(saveFile, AudioFile.Text, (int)numericUpDown1.Value, _photoList);
-            EnableControls();
+            try
+            {
+                await StartConversionAsync(saveFile, textBoxAudio.Text, (int)numericUpDown1.Value, _photoList);
+            }
+            catch (Exception ex)
+            {
+                EnableControls("The slideshow was not created.");
+                MessageBox.Show("Could not create the slideshow." + Environment.NewLine + Environment.NewLine + ex.Message,
+                    "Slideshow", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            EnableControls("Saved " + saveFile);
+            MessageBox.Show("Slideshow created.", "Created", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        private void EnableControls()
+        private void EnableControls(string status)
         {
             panel1.Enabled = true;
             toolStripProgressBar1.Style = ProgressBarStyle.Blocks;
             toolStripProgressBar1.Value = 0;
-            toolStripStatusLabel2.Visible = false;
-            MessageBox.Show("Slideshow created.", "Created", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            toolStripProgressBar1.Visible = false;
+            toolStripStatusLabel2.Text = status;
         }
 
         private void DisableControls()
         {
             panel1.Enabled = false;
             toolStripProgressBar1.Style = ProgressBarStyle.Marquee;
-            toolStripStatusLabel2.Visible = true; 
+            toolStripProgressBar1.Visible = true;
+            toolStripStatusLabel2.Text = "Creating the slideshow. This may take several minutes or much longer.";
        }
 
         private async Task StartConversionAsync(string outputMpeg, string audioFilePath, int lengthInSecondsBetweenPhotos, List<string> photoList)

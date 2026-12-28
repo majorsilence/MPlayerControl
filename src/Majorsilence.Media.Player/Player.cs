@@ -23,6 +23,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using Majorsilence.Forms;
+using Majorsilence.Media.PlayerControls;
 
 using Majorsilence.Media.Videos;
 
@@ -46,6 +47,10 @@ namespace Majorsilence.Media.Player
         private bool _trackBarMousePushedDown = false;
         private int _currentTime = 0;
         private float _currentPositionSeconds = 0f;
+        private bool _muted = false;
+        private bool _opening = false;
+        private Majorsilence.Forms.Timer _hideControlsTimer;
+        private System.Drawing.Point _lastMousePosition;
         private bool _fullscreen = false;
         private bool _playNow = false;
 
@@ -78,11 +83,6 @@ namespace Majorsilence.Media.Player
         
         private void MainForm_Load(object sender, EventArgs e)
         {
-            // KeyPreview lets the form act on a key before the focused control does, which is what
-            // makes MainForm_KeyDown's seeking work while the track bar has focus.
-            this.KeyPreview = true;
-            this.KeyDown += MainForm_KeyDown;
-
             // Overrides the designer's 0-100 range -- see TrackBarResolution.
             trackBar1.Maximum = TrackBarResolution;
 
@@ -91,7 +91,9 @@ namespace Majorsilence.Media.Player
                 && System.IO.File.Exists(b.MPlayer) == false)
             {
                 // Nothing configured yet: look in the usual install locations before bothering the user.
-                var discovered = Majorsilence.Media.Videos.PlayerDiscovery.FindPlayerPath();
+                // libmpv first: it is the one that can draw inside this window (see VideoView).
+                var discovered = Majorsilence.Media.Videos.PlayerDiscovery.FindLibMpv()
+                                 ?? Majorsilence.Media.Videos.PlayerDiscovery.FindMPlayer();
                 if (discovered != null)
                 {
                     Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath = discovered;
@@ -100,7 +102,8 @@ namespace Majorsilence.Media.Player
                 else
                 {
                     MessageBox.Show("Cannot find mplayer or libmpv.  Loading properties form to select.", "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    btnPlayerProperties_Click(sender, e);
+                    using var dlg = new PlayerProperties();
+                    dlg.ShowDialog();
                 }
             }
 
@@ -111,31 +114,29 @@ namespace Majorsilence.Media.Player
             this._videoView = new Majorsilence.Media.PlayerControls.VideoView { Dock = DockStyle.Fill };
             panelVideo.Controls.Add(this._videoView);
 
-            this._play = Majorsilence.Media.Videos.PlayerFactory.Get(panelVideo.Handle.ToInt64(), Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath);
-            //this._play = new MPlayer(panelVideo.Handle.ToInt64(), backend, Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath);
-            if (this._play == null)
-            {
-                // PlayerFactory returns null for a path that names neither mplayer nor libmpv — i.e. the
-                // properties dialog was cancelled without picking one. Leave the UI up rather than crash.
-                MessageBox.Show("No mplayer or libmpv path is configured, so playback is disabled.  Set one in the properties form.",
-                    "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+            // The video fills panelVideo, so it is what the mouse is over, not the panel.
+            this._videoView.DoubleClick += panelVideo_DoubleClick;
 
-            this._videoView.SetPlayer(this._play);
+            _hideControlsTimer = new Majorsilence.Forms.Timer { Interval = 3000 };
+            _hideControlsTimer.Tick += HideControlsTimer_Tick;
+            this._videoView.MouseMove += Video_MouseMove;
+            panelEmpty.MouseMove += Video_MouseMove;
+            lblEmptyTitle.MouseMove += Video_MouseMove;
+            lblEmptyHint.MouseMove += Video_MouseMove;
 
-            this._play.VideoExited += new MplayerEventHandler(play_VideoExited);
-            this._play.CurrentPosition += new MplayerEventHandler(_play_CurrentPosition);
+            // In front of the video until there is some to show.
+            panelEmpty.BringToFront();
 
+            CreatePlayer();
 
             // Set fullscreen
-            if (_fullscreen == true && (this.WindowState != FormWindowState.Maximized))
+            if (_fullscreen == true)
             {
                 this.ToggleFormFullScreen();
             }
 
             // start playing mmediately
-            if (_playNow == true && this._filePath != "")
+            if (_playNow == true && this._filePath != "" && this._play != null)
             {
                 btnPlay_Click(new object(), new EventArgs());
             }
@@ -143,10 +144,101 @@ namespace Majorsilence.Media.Player
         }
 
 
+        /// <summary>
+        /// Starts the backend named in the settings, replacing the one in use.
+        /// </summary>
+        private void CreatePlayer()
+        {
+            if (this._play != null)
+            {
+                this._videoView.SetPlayer(null);
+                this._play.VideoExited -= play_VideoExited;
+                this._play.CurrentPosition -= _play_CurrentPosition;
+                this._play.Dispose();
+                this._play = null;
+            }
+
+            this._play = Majorsilence.Media.Videos.PlayerFactory.Get(panelVideo.Handle.ToInt64(), Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath);
+
+            // PlayerFactory returns null for a path that names neither mplayer nor libmpv, i.e. the
+            // properties dialog was cancelled without picking one. Leave the UI up rather than crash.
+            if (this._play != null)
+            {
+                this._videoView.SetPlayer(this._play);
+                this._play.VideoExited += new MplayerEventHandler(play_VideoExited);
+                this._play.CurrentPosition += new MplayerEventHandler(_play_CurrentPosition);
+            }
+
+            this.ResetTime();
+            UpdateControls();
+        }
+
+        private bool DrawsInWindow => (this._play as MpvPlayer)?.Renderer != null;
+
+        /// <summary>
+        /// Makes the buttons and the message over the video match what the player is doing.
+        /// </summary>
+        private void UpdateControls()
+        {
+            if (this.InvokeRequired)
+            {
+                this.Invoke((MethodInvoker)UpdateControls);
+                return;
+            }
+
+            var status = this._play?.CurrentStatus ?? MediaStatus.Stopped;
+            bool active = status != MediaStatus.Stopped;
+            bool hasVideo = _videoSettings?.Video ?? true;
+
+            btnPlay.Icon = status == MediaStatus.Playing ? MediaIcon.Pause : MediaIcon.Play;
+            btnPlay.AccessibleName = status == MediaStatus.Playing ? "Pause" : "Play";
+            btnPlay.Enabled = this._play != null && !_opening;
+            btnLoadFile.Enabled = this._play != null && !_opening;
+            btnStop.Enabled = active;
+            btnRewind.Enabled = active;
+            btnFastforward.Enabled = active;
+            trackBar1.Enabled = active;
+            buttonMute.Enabled = active;
+            buttonMute.Icon = _muted ? MediaIcon.VolumeMuted : MediaIcon.Volume;
+            buttonMute.AccessibleName = _muted ? "Unmute" : "Mute";
+            trackBarVolume.Enabled = this._play != null;
+
+            string fileName = string.IsNullOrEmpty(this._filePath) ? "" : System.IO.Path.GetFileName(this._filePath);
+            this.Text = fileName == "" ? "MediaPlayer" : fileName + " - MediaPlayer";
+
+            if (this._play == null)
+            {
+                lblEmptyTitle.Text = "No player is set up";
+                lblEmptyHint.Text = "Open Settings and choose libmpv or MPlayer.";
+            }
+            else if (_opening)
+            {
+                lblEmptyTitle.Text = "Opening " + fileName;
+                lblEmptyHint.Text = "";
+            }
+            else if (active)
+            {
+                lblEmptyTitle.Text = fileName;
+                lblEmptyHint.Text = !hasVideo ? "" : "MPlayer shows video in its own window. Choose libmpv in Settings to watch it here.";
+            }
+            else if (fileName != "")
+            {
+                lblEmptyTitle.Text = fileName;
+                lblEmptyHint.Text = "Press Play to watch it again, or open another file.";
+            }
+            else
+            {
+                lblEmptyTitle.Text = "Drop a video here";
+                lblEmptyHint.Text = "Or press Play to choose a file.";
+            }
+
+            panelEmpty.Visible = !(active && hasVideo && DrawsInWindow);
+        }
+
         private void play_VideoExited(object sender, MplayerEvent e)
         {
-            btnPlay.Image = Majorsilence.Media.Player.Properties.Resources.play;
             this._play.Stop();
+            UpdateControls();
             this.ResetTime();
 
             if (this._playOnceAndClose != true) return;
@@ -173,65 +265,99 @@ namespace Majorsilence.Media.Player
         private async void btnPlay_Click(object sender, EventArgs e)
         {
 
+            if (this._play == null || _opening) return;
+
             if (this._play.CurrentStatus != MediaStatus.Stopped)
             {
-                if (this._play.CurrentStatus == MediaStatus.Paused)
-                {
-                    // Is currently paused so start playing file and set the image to the pause image.
-                    btnPlay.Image = Majorsilence.Media.Player.Properties.Resources.pause;
-                }
-                if (this._play.CurrentStatus == MediaStatus.Playing)
-                {
-                    // Is currently playing a file so pause it and set the image to the play image.
-                    btnPlay.Image = Majorsilence.Media.Player.Properties.Resources.play;
-                }
-
                 this._play.Pause();
-
+                UpdateControls();
                 return;
-                
             }
 
             if (string.IsNullOrEmpty(this._filePath))
             {
-
-                if (openFileDialog1.ShowDialog() == DialogResult.OK)
-                {
-                    this._filePath = openFileDialog1.FileName;
-                }
-                else
-                {
-                    MessageBox.Show("You must select a video file.", "Select a file", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
+                if (openFileDialog1.ShowDialog() != DialogResult.OK) return;
+                this._filePath = openFileDialog1.FileName;
             }
 
-            _videoSettings = Majorsilence.Media.Videos.DiscoverFactory.Get(this._filePath, Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath);
-            await _videoSettings.ExecuteAsync();
-            this._play.Play(this._filePath);
-            lblVideoLength.Text = TimeConversion.ConvertTimeHHMMSS(_videoSettings.Length);
+            await PlayFileAsync();
+        }
 
-            btnPlay.Image = Majorsilence.Media.Player.Properties.Resources.pause;
+        private async System.Threading.Tasks.Task PlayFileAsync()
+        {
+            _opening = true;
+            UpdateControls();
+            string error = null;
+
+            try
+            {
+                _videoSettings?.Dispose();
+                _videoSettings = Majorsilence.Media.Videos.DiscoverFactory.Get(this._filePath, Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath);
+                await _videoSettings.ExecuteAsync();
+                if (this.IsDisposed) return;
+
+                this._play.Play(this._filePath);
+                this._play.Volume(trackBarVolume.Value);
+                lblVideoLength.Text = TimeConversion.ConvertTimeHHMMSS(_videoSettings.Length);
+
+                ShowTracks();
+            }
+            catch (Exception ex)
+            {
+                Logging.Instance.WriteLine(ex);
+                error = ex.Message;
+            }
+
+            _opening = false;
+            if (this.IsDisposed) return;
+            UpdateControls();
+
+            if (error != null)
+            {
+                MessageBox.Show("Could not play " + this._filePath + Environment.NewLine + Environment.NewLine + error,
+                    "MediaPlayer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        // The lists only appear for a file that offers a choice.
+        private void ShowTracks()
+        {
+            var audio = new List<AudioTrackInfo>();
+            foreach (var track in _videoSettings.AudioTracks ?? new List<AudioTrackInfo>())
+            {
+                audio.Add(new AudioTrackInfo { ID = track.ID, Language = track.Language, Name = TrackName(track.Name, track.Language, "Audio " + (audio.Count + 1)) });
+            }
+
+            var subtitles = new List<SubtitlesInfo> { new SubtitlesInfo { ID = -1, Name = "Subtitles off" } };
+            foreach (var track in _videoSettings.SubtitleList ?? new List<SubtitlesInfo>())
+            {
+                subtitles.Add(new SubtitlesInfo { ID = track.ID, Language = track.Language, Name = TrackName(track.Name, track.Language, "Subtitles " + subtitles.Count) });
+            }
 
             comboBoxAudioTracks.DisplayMember = "Name";
             comboBoxAudioTracks.ValueMember = "ID";
-            comboBoxAudioTracks.DataSource = _videoSettings.AudioTracks;
-
+            comboBoxAudioTracks.DataSource = audio;
+            comboBoxAudioTracks.Visible = audio.Count > 1;
 
             comboBoxSubtitles.DisplayMember = "Name";
             comboBoxSubtitles.ValueMember = "ID";
-            comboBoxSubtitles.DataSource = _videoSettings.SubtitleList;
+            comboBoxSubtitles.DataSource = subtitles;
+            comboBoxSubtitles.Visible = subtitles.Count > 1;
+        }
 
+        private static string TrackName(string name, string language, string fallback)
+        {
+            if (!string.IsNullOrWhiteSpace(name)) return name;
+            return string.IsNullOrWhiteSpace(language) ? fallback : language;
         }
 
         private void btnStop_Click(object sender, EventArgs e)
         {
             if (this._play == null) return;
-            btnPlay.Image = Majorsilence.Media.Player.Properties.Resources.play;
 
             this._play.Stop();
-
             this.ResetTime();
+            UpdateControls();
         }
 
 
@@ -316,11 +442,6 @@ namespace Majorsilence.Media.Player
             this.SetTime(-60);
         }
 
-        private void trackBar1_ValueChanged(object sender, EventArgs e)
-        {
-
-        }
-
         private void trackBar1_MouseDown(object sender, MouseEventArgs e)
         {
             _trackBarMousePushedDown = true;
@@ -329,8 +450,9 @@ namespace Majorsilence.Media.Player
         private void trackBar1_MouseUp(object sender, MouseEventArgs e)
         {
             // Move the video to the new selected postion.
+            _trackBarMousePushedDown = false;
 
-            int length = this._play.CurrentPlayingFileLength();
+            int length = this._play == null ? 0 : this._play.CurrentPlayingFileLength();
             if (length == 0)
             {
                 return;
@@ -341,40 +463,62 @@ namespace Majorsilence.Media.Player
 
             this._play.Seek(changeInSeconds, Seek.Relative);
             this.SetTime(changeInSeconds);
-
-            _trackBarMousePushedDown = false;
         }
-
-        private void MainForm_KeyPress(object sender, KeyPressEventArgs e)
-        {
-            //Console.WriteLine("key press: " + e.KeyChar.ToString());
-            if ((e.KeyChar.ToString().ToLower() == Keys.F.ToString().ToLower()) || (e.KeyChar == (char)Keys.F11))
-            {
-                this.ToggleFormFullScreen();
-            }
-        }
-
 
         private Majorsilence.Forms.FormBorderStyle _border = FormBorderStyle.Sizable;
         private FormWindowState _windowstate = FormWindowState.Normal;
+        private bool _isFullScreen = false;
 
         private void ToggleFormFullScreen()
         {
-            if (this.WindowState == FormWindowState.Maximized)
+            if (_isFullScreen)
             {
+                _isFullScreen = false;
                 this.FormBorderStyle = this._border;
                 this.WindowState = this._windowstate;
+                _hideControlsTimer.Stop();
+                panel1.Visible = true;
             }
             else
             {
+                _isFullScreen = true;
                 this._border = this.FormBorderStyle;
                 this._windowstate = this.WindowState;
 
                 this.FormBorderStyle = Majorsilence.Forms.FormBorderStyle.None;
                 this.WindowState = FormWindowState.Maximized;
+                _hideControlsTimer.Start();
             }
 
-            
+            btnFullScreen.Icon = _isFullScreen ? MediaIcon.ExitFullScreen : MediaIcon.FullScreen;
+            btnFullScreen.AccessibleName = _isFullScreen ? "Exit full screen" : "Full screen";
+        }
+
+        private void btnFullScreen_Click(object sender, EventArgs e)
+        {
+            this.ToggleFormFullScreen();
+        }
+
+        // In full screen the transport bar goes away until the mouse moves over the video again.
+        private void HideControlsTimer_Tick(object sender, EventArgs e)
+        {
+            if (!_isFullScreen || this._play?.CurrentStatus != MediaStatus.Playing) return;
+            if (panel1.ClientRectangle.Contains(panel1.PointToClient(Control.MousePosition))) return;
+
+            _hideControlsTimer.Stop();
+            panel1.Visible = false;
+        }
+
+        private void Video_MouseMove(object sender, MouseEventArgs e)
+        {
+            // Hiding the bar resizes the video under a still mouse, which can report a move of its own.
+            if (e.Location == _lastMousePosition) return;
+            _lastMousePosition = e.Location;
+
+            if (!_isFullScreen) return;
+            panel1.Visible = true;
+            _hideControlsTimer.Stop();
+            _hideControlsTimer.Start();
         }
 
         private void panelVideo_DoubleClick(object sender, EventArgs e)
@@ -388,10 +532,37 @@ namespace Majorsilence.Media.Player
         // Win32 message-pump hook: Majorsilence.Forms has no message pump, so it declares the method
         // only so ported code compiles and never calls it. The override was silently dead, which is
         // why the arrow keys nudged the track bar (TrackBar handles them itself) without ever moving
-        // the video. KeyPreview + KeyDown is the portable equivalent, and it is set in MainForm_Load.
+        // the video. KeyPreview + KeyDown is the portable equivalent, and both are set in the designer file.
         private void MainForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (this._play == null) return;
+            // An open list, or the volume slider, needs its own keys.
+            if (this.ActiveControl is ComboBox) return;
+
+            switch (e.KeyCode)
+            {
+                case Keys.F:
+                case Keys.F11:
+                    this.ToggleFormFullScreen();
+                    e.Handled = true;
+                    return;
+                case Keys.Escape:
+                    if (!_isFullScreen) return;
+                    this.ToggleFormFullScreen();
+                    e.Handled = true;
+                    return;
+                case Keys.Space:
+                    // Everywhere, whichever button was clicked last; Enter still presses the focused one.
+                    btnPlay_Click(sender, e);
+                    e.Handled = true;
+                    return;
+                case Keys.M:
+                    buttonMute_Click(sender, e);
+                    e.Handled = true;
+                    return;
+            }
+
+            if (this._play == null || this._play.CurrentStatus == MediaStatus.Stopped) return;
+            if (trackBarVolume.Focused) return;
 
             int seconds;
             switch (e.KeyCode)
@@ -414,18 +585,22 @@ namespace Majorsilence.Media.Player
 
         private void btnPlayerProperties_Click(object sender, EventArgs e)
         {
-            PlayerProperties dlg = new PlayerProperties();
-            dlg.ShowDialog();
+            string previousPath = Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath;
+            using var dlg = new PlayerProperties();
+            if (dlg.ShowDialog() == DialogResult.OK
+                && Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath != previousPath)
+            {
+                CreatePlayer();
+            }
         }
 
-
-
-        private void btnLoadFile_Click(object sender, EventArgs e)
+        private async void btnLoadFile_Click(object sender, EventArgs e)
         {
+            if (this._play == null || _opening) return;
             if (openFileDialog1.ShowDialog() != DialogResult.OK) return;
             btnStop_Click(sender, e);
-            btnPlay.Image = Majorsilence.Media.Player.Properties.Resources.play;
             this._filePath = openFileDialog1.FileName;
+            await PlayFileAsync();
         }
 
         private void MainForm_DragDrop(object sender, DragEventArgs e)
@@ -433,7 +608,7 @@ namespace Majorsilence.Media.Player
             
             string[] s = (string[])e.Data.GetData(DataFormats.FileDrop, false);
 
-            if (s.Length <= 0) return;
+            if (s == null || s.Length <= 0 || this._play == null || _opening) return;
             // Stop current playing and start new file.
             btnStop_Click(sender, e);
             this._filePath = s[0];
@@ -446,64 +621,17 @@ namespace Majorsilence.Media.Player
             e.Effect = DragDropEffects.Move;
         }
 
-        private void MainForm_DragOver(object sender, DragEventArgs e)
+        private void panel1_Resize(object sender, EventArgs e)
         {
-            e.Effect = DragDropEffects.Move;
+            panelTransport.Left = (panel1.Width - panelTransport.Width) / 2;
         }
 
-        #region Button Style Changes
-
-        private void btnLoadFile_MouseHover(object sender, EventArgs e)
+        private void panelEmpty_Resize(object sender, EventArgs e)
         {
-            btnLoadFile.FlatStyle = FlatStyle.Popup;
+            int middle = panelEmpty.Height / 2;
+            lblEmptyTitle.SetBounds(0, middle - 36, panelEmpty.Width, 34);
+            lblEmptyHint.SetBounds(0, middle + 4, panelEmpty.Width, 24);
         }
-
-        private void btnLoadFile_MouseLeave(object sender, EventArgs e)
-        {
-            btnLoadFile.FlatStyle = FlatStyle.Flat;
-        }
-
-        private void btnRewind_MouseHover(object sender, EventArgs e)
-        {
-            btnRewind.FlatStyle = FlatStyle.Popup;
-        }
-
-        private void btnRewind_MouseLeave(object sender, EventArgs e)
-        {
-            btnRewind.FlatStyle = FlatStyle.Flat;
-        }
-
-        private void btnFastforward_MouseHover(object sender, EventArgs e)
-        {
-            btnFastforward.FlatStyle = FlatStyle.Popup;
-        }
-
-        private void btnFastforward_MouseLeave(object sender, EventArgs e)
-        {
-            btnFastforward.FlatStyle = FlatStyle.Flat;
-        }
-
-        private void btnStop_MouseHover(object sender, EventArgs e)
-        {
-            btnStop.FlatStyle = FlatStyle.Popup;
-        }
-
-        private void btnStop_MouseLeave(object sender, EventArgs e)
-        {
-            btnStop.FlatStyle = FlatStyle.Flat;
-        }
-
-        private void btnPlay_MouseHover(object sender, EventArgs e)
-        {
-            btnPlay.FlatStyle = FlatStyle.Popup;
-        }
-
-        private void btnPlay_MouseLeave(object sender, EventArgs e)
-        {
-            btnPlay.FlatStyle = FlatStyle.Flat;
-        }
-
-        #endregion Button Style Change
 
         private void panelVideo_Resize(object sender, EventArgs e)
         {
@@ -536,18 +664,24 @@ namespace Majorsilence.Media.Player
 
         private void buttonMute_Click(object sender, EventArgs e)
         {
+            if (this._play == null || this._play.CurrentStatus == MediaStatus.Stopped) return;
             this._play.Mute();
+            _muted = !_muted;
+            UpdateControls();
+        }
+
+        private void trackBarVolume_ValueChanged(object sender, EventArgs e)
+        {
+            // Before a file is playing there may be no backend to tell; PlayFileAsync applies it then.
+            if (this._play == null || this._play.CurrentStatus == MediaStatus.Stopped) return;
+            this._play.Volume(trackBarVolume.Value);
         }
 
         private void Player_FormClosing(object sender, FormClosingEventArgs e)
         {
+            _hideControlsTimer?.Dispose();
             _videoSettings?.Dispose ();
             _play?.Dispose();
-        }
-
-        private void Player_SizeChanged(object sender, EventArgs e)
-        {
-
         }
     }
 }
