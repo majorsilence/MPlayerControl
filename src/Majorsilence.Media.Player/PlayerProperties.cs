@@ -51,6 +51,34 @@ namespace Majorsilence.Media.Player
         {
             Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath = textBox1.Text.Trim();
             Majorsilence.Media.Player.Properties.Settings.Default.Save();
+            this.DialogResult = DialogResult.OK;
+            this.Close();
+        }
+
+        private void btnDetect_Click(object sender, EventArgs e)
+        {
+            var found = Majorsilence.Media.Videos.PlayerDiscovery.FindLibMpv()
+                        ?? Majorsilence.Media.Videos.PlayerDiscovery.FindMPlayer();
+            if (found == null)
+            {
+                lblStatus.Text = "Neither libmpv nor MPlayer was found in the usual places.";
+                return;
+            }
+
+            textBox1.Text = found;
+        }
+
+        private void textBox1_TextChanged(object sender, EventArgs e)
+        {
+            // PlayerFactory chooses the backend by these names, so anything else cannot be used.
+            string path = textBox1.Text.Trim();
+            // Only the Windows build of the library may be called just "mpv"; elsewhere that is the mpv program.
+            bool windows = Majorsilence.Media.Videos.PlatformCheck.RunningPlatform() == Majorsilence.Media.Videos.Platform.Windows;
+            bool known = path.Contains("mplayer") || path.Contains(windows ? "mpv" : "libmpv");
+            lblStatus.Text = path == "" ? ""
+                : !System.IO.File.Exists(path) ? "There is no file at this path."
+                : !known ? "This file is not libmpv or MPlayer."
+                : path.Contains("mplayer") ? "MPlayer found." : "libmpv found.";
         }
 
     }

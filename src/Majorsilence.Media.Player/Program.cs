@@ -54,6 +54,7 @@ namespace Majorsilence.Media.Player
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Majorsilence.Media.Themes.MediaTheme.Apply();
             Application.Run(new Player("", false, false));
         }
         

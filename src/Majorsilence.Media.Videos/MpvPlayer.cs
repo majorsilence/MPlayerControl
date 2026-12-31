@@ -35,6 +35,11 @@ public class MpvPlayer : IDisposable, Player
     private float _currentPosition;
 
     private readonly Timer _currentPostionTimer;
+    private bool _ended;
+
+    // Changes whenever playback is started or stopped, so that a timer tick which was already under way
+    // can tell that the end it saw belongs to an earlier playback.
+    private volatile int _playback;
     private bool _fullscreen;
     private readonly Mpv _mpv;
 
@@ -76,20 +81,28 @@ public class MpvPlayer : IDisposable, Player
 
         _mpv = new Mpv(libMpvPath);
 
-        // With no window to embed into, switch mpv's video output to the render API before it is
-        // initialized -- "libmpv" is the vo that hands frames back to us instead of drawing them
-        // into a window of its own. See MpvSoftwareRenderer for why wid embedding cannot work on a
-        // toolkit that composites its own surface.
-        if (!HasEmbeddingWindow)
+        try
         {
-            _mpv.SetOption("vo", MpvFormat.MPV_FORMAT_STRING, "libmpv");
+            // With no window to embed into, switch mpv's video output to the render API before it is
+            // initialized -- "libmpv" is the vo that hands frames back to us instead of drawing them
+            // into a window of its own. See MpvSoftwareRenderer for why wid embedding cannot work on a
+            // toolkit that composites its own surface.
+            if (!HasEmbeddingWindow)
+            {
+                _mpv.SetOption("vo", MpvFormat.MPV_FORMAT_STRING, "libmpv");
+            }
+
+            _mpv.Initialize();
+
+            if (!HasEmbeddingWindow)
+            {
+                Renderer = MpvSoftwareRenderer.TryCreate(_mpv);
+            }
         }
-
-        _mpv.Initialize();
-
-        if (!HasEmbeddingWindow)
+        catch
         {
-            Renderer = MpvSoftwareRenderer.TryCreate(_mpv);
+            _mpv.Dispose();
+            throw;
         }
 
         CurrentStatus = MediaStatus.Stopped;
@@ -143,12 +156,16 @@ public class MpvPlayer : IDisposable, Player
     /// <param name="filePath"></param>
     public void Play(string filePath)
     {
+        _playback++;
         if (MplayerRunning == false) InitializeMplayer();
 
         LoadFile(filePath);
 
         _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "no");
 
+        // Again, for a tick during the load, which can still see the previous file.
+        _playback++;
+        _ended = false;
         CurrentStatus = MediaStatus.Playing;
     }
 
@@ -215,7 +232,9 @@ public class MpvPlayer : IDisposable, Player
 
         try
         {
-            _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "yes");
+            // mpv's property is a state, not a toggle: resuming has to set it back to "no".
+            _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING,
+                CurrentStatus == MediaStatus.Paused ? "no" : "yes");
         }
         catch (Exception ex)
         {
@@ -234,9 +253,11 @@ public class MpvPlayer : IDisposable, Player
     /// </summary>
     public void Stop()
     {
+        _playback++;
         if (CurrentStatus != MediaStatus.Stopped)
         {
-            Pause();
+            // Not Pause(), which would resume a video that is already paused.
+            _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "yes");
             Seek(0, Videos.Seek.Absolute);
         }
 
@@ -290,12 +311,14 @@ public class MpvPlayer : IDisposable, Player
     /// </summary>
     public void Mute()
     {
-        var isMuted = _mpv.GetProperty("ao-mute");
+        // "mute" is mpv's own mixer. "ao-mute" is the audio device's, and only exists while a file
+        // with sound is open, so reading it before then throws.
+        var isMuted = _mpv.GetProperty("mute");
 
         if (isMuted == "yes")
-            _mpv.SetProperty("ao-mute", MpvFormat.MPV_FORMAT_STRING, "no");
+            _mpv.SetProperty("mute", MpvFormat.MPV_FORMAT_STRING, "no");
         else
-            _mpv.SetProperty("ao-mute", MpvFormat.MPV_FORMAT_STRING, "yes");
+            _mpv.SetProperty("mute", MpvFormat.MPV_FORMAT_STRING, "yes");
     }
 
 
@@ -307,17 +330,19 @@ public class MpvPlayer : IDisposable, Player
     {
         Debug.Assert(volume >= 0 && volume <= 100);
 
-        _mpv.SetProperty("ao-volume", MpvFormat.MPV_FORMAT_STRING, volume.ToString());
+        _mpv.SetProperty("volume", MpvFormat.MPV_FORMAT_STRING, volume.ToString());
     }
 
     public void SwitchAudioTrack(int track)
     {
-        _mpv.SetProperty("ao-reload", MpvFormat.MPV_FORMAT_STRING, track.ToString());
+        _mpv.SetProperty("aid", MpvFormat.MPV_FORMAT_STRING, track.ToString(CultureInfo.InvariantCulture));
     }
 
     public void SwitchSubtitle(int sub)
     {
-        _mpv.SetProperty("sub-reload", MpvFormat.MPV_FORMAT_STRING, sub.ToString());
+        // A negative id turns subtitles off, as it does for mplayer's sub_select.
+        _mpv.SetProperty("sid", MpvFormat.MPV_FORMAT_STRING,
+            sub < 0 ? "no" : sub.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>
@@ -326,9 +351,9 @@ public class MpvPlayer : IDisposable, Player
     /// <remarks>Alternatively call the Dispose method.</remarks>
     ~MpvPlayer()
     {
-        // Cleanup
+        // Cleanup. The finalizer also runs when the constructor threw, before there was an _mpv.
 
-        _mpv.Dispose();
+        _mpv?.Dispose();
     }
 
     protected virtual void Dispose(bool disposing)
@@ -404,11 +429,19 @@ public class MpvPlayer : IDisposable, Player
 
     private void _currentPostionTimer_Elapsed(object sender, ElapsedEventArgs e)
     {
+        var playback = _playback;
         if (CurrentStatus == MediaStatus.Playing)
         {
             _currentPosition = _mpv.GetPropertyFloat("time-pos");
 
             CurrentPosition?.Invoke(this, new MplayerEvent(_currentPosition));
+
+            // The "keep-open" option leaves mpv paused on the last frame instead of closing the file.
+            var ended = _mpv.TryGetProperty("eof-reached", out var eof) && eof == "yes";
+            if (playback != _playback) return;
+            var justEnded = ended && !_ended;
+            _ended = ended;
+            if (justEnded) VideoExited?.Invoke(this, new MplayerEvent("Exiting File", () => playback != _playback));
         }
     }
 }

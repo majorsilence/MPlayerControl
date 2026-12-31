@@ -1,0 +1,65 @@
+/* The look shared by the desktop apps in this repo (Majorsilence.Media.Player and Majorsilence.Media.SlideShow). */
+@theme "Majorsilence Media Dark" extends Dark;
+
+:root {
+  --surface: #181b21;
+  --raised: #262b35;
+  --raised-hover: #323947;
+  --raised-pressed: #1f232b;
+  --accent-hover: #7aa2ff;
+  --accent-pressed: #4674e6;
+
+  --accent-color: #5b8cff;
+  --accent-color-2: #4674e6;
+  --background-color: #0f1115;
+  --control-low-color: #14171c;
+  --control-mid-color: #262b35;
+  --control-mid-high-color: #3a4150;
+  --control-highlight-low-color: #323947;
+  --control-highlight-mid-color: #3d4659;
+  --border-low-color: #323947;
+  --border-mid-color: #3d4659;
+  --border-high-color: #4a5468;
+  --foreground-color: #e6e8ee;
+  --foreground-color-on-accent: #ffffff;
+  --foreground-disabled-color: #667085;
+  --text-selection-background-color: rgb(91 140 255 / 45%);
+  --warning-highlight-color: #d64545;
+}
+
+FormTitleBar { background-color: var(--surface); color: var(--foreground-color); }
+Form { border-color: var(--border-low-color); }
+
+Button {
+  background-color: var(--raised);
+  color: var(--foreground-color);
+  border: 1px solid var(--border-low-color);
+  border-radius: 6px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+Button:hover { background-color: var(--raised-hover); color: var(--foreground-color); border-color: var(--border-mid-color); }
+Button:active { background-color: var(--raised-pressed); }
+Button:disabled { background-color: var(--surface); color: var(--foreground-disabled-color); }
+Button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+
+/* The one action a window is for: play, save, create. */
+Button.primary { background-color: var(--accent-color); color: white; border-color: var(--accent-color); }
+Button.primary:hover { background-color: var(--accent-hover); color: white; border-color: var(--accent-hover); }
+Button.primary:active { background-color: var(--accent-pressed); border-color: var(--accent-pressed); }
+Button.primary:disabled { background-color: var(--raised); color: var(--foreground-disabled-color); border-color: var(--raised); }
+
+/* Icon-only buttons on the transport bar: no face until hovered. */
+Button.icon { background-color: var(--surface); border-color: var(--surface); }
+Button.icon:hover { background-color: var(--raised-hover); border-color: var(--raised-hover); }
+Button.icon:active { background-color: var(--raised-pressed); border-color: var(--raised-pressed); }
+Button.icon:disabled { background-color: var(--surface); border-color: var(--surface); }
+Button.round { border-radius: 24px; }
+
+Panel.surface { background-color: var(--surface); }
+Label.muted { color: #98a1b3; }
+Label.title { font-size: 20px; }
+
+TextBox, ComboBox, NumericUpDown { background-color: var(--control-low-color); color: var(--foreground-color); border-color: var(--border-low-color); }
+TextBox:focus { border-color: var(--accent-color); }
+
+StatusStrip { background-color: var(--surface); color: #98a1b3; }

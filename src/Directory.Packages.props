@@ -5,10 +5,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Asp.Versioning.Mvc" Version="10.0.0" />
-    <PackageVersion Include="Avalonia" Version="12.1.1" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.1" />
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Diagnostics" Version="11.2.3" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.1" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageVersion Include="coverlet.collector" Version="10.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.7" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.7" />
@@ -27,10 +27,10 @@
     <PackageVersion Include="UUIDNext" Version="4.2.4" />
   </ItemGroup>
   <ItemGroup>
-    <PackageVersion Include="Majorsilence.Forms" Version="26.12.1" />
-    <PackageVersion Include="Majorsilence.Forms.Avalonia" Version="26.12.1" />
-    <PackageVersion Include="Majorsilence.Forms.Skia" Version="26.12.1" />
+    <PackageVersion Include="Majorsilence.Forms" Version="26.13.0" />
+    <PackageVersion Include="Majorsilence.Forms.Avalonia" Version="26.13.0" />
+    <PackageVersion Include="Majorsilence.Forms.Skia" Version="26.13.0" />
     <!-- Uno backend for Majorsilence.Media.PlayerControls consumers, see src/Majorsilence.Media.PlayerControls/README.md. -->
-    <PackageVersion Include="Majorsilence.Forms.Uno" Version="26.12.1" />
+    <PackageVersion Include="Majorsilence.Forms.Uno" Version="26.13.0" />
   </ItemGroup>
 </Project>

@@ -36,6 +36,14 @@ public delegate void MplayerEventHandler(object sender, MplayerEvent e);
 /// </summary>
 public class MplayerEvent : EventArgs
 {
+    private readonly Func<bool> _isStale;
+
+    internal MplayerEvent(string m, Func<bool> isStale)
+        : this(m)
+    {
+        _isStale = isStale;
+    }
+
     public MplayerEvent(string m)
     {
         Message = m;
@@ -54,4 +62,11 @@ public class MplayerEvent : EventArgs
     public string Message { get; }
 
     public float Value { get; }
+
+    /// <summary>
+    ///     True if the player has been stopped, or started on another file, since what this event reports.
+    ///     Events are raised on a background thread, so check this on the thread that calls Play and Stop.
+    ///     Only MpvPlayer's VideoExited reports it; it is false for every other event.
+    /// </summary>
+    public bool IsStale => _isStale?.Invoke() ?? false;
 }

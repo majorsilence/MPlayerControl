@@ -36,6 +36,7 @@ namespace Majorsilence.Media.SlideShow
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Majorsilence.Media.Themes.MediaTheme.Apply();
             Application.Run(new MainForm());
         }
     }

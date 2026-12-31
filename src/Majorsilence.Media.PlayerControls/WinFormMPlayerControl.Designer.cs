@@ -29,60 +29,70 @@ namespace Majorsilence.Media.PlayerControls
         private void InitializeComponent()
         {
             this.panelVideo = new Majorsilence.Forms.Panel();
-            this.buttonPlay = new Majorsilence.Forms.Button();
-            this.buttonStop = new Majorsilence.Forms.Button();
+            this.panelControls = new Majorsilence.Forms.Panel();
+            this.buttonPlay = new Majorsilence.Media.PlayerControls.MediaIconButton();
+            this.buttonStop = new Majorsilence.Media.PlayerControls.MediaIconButton();
+            this.panelControls.SuspendLayout();
             this.SuspendLayout();
             // 
             // panelVideo
             // 
-            this.panelVideo.Anchor = ((Majorsilence.Forms.AnchorStyles)((((Majorsilence.Forms.AnchorStyles.Top | Majorsilence.Forms.AnchorStyles.Bottom) 
-            | Majorsilence.Forms.AnchorStyles.Left) 
-            | Majorsilence.Forms.AnchorStyles.Right)));
             this.panelVideo.Location = new System.Drawing.Point(0, 0);
             this.panelVideo.Name = "panelVideo";
-            this.panelVideo.Size = new System.Drawing.Size(537, 222);
+            this.panelVideo.Size = new System.Drawing.Size(540, 207);
             this.panelVideo.TabIndex = 0;
+            this.panelVideo.BackColor = System.Drawing.Color.Black;
+            this.panelVideo.Dock = Majorsilence.Forms.DockStyle.Fill;
+            // 
+            // panelControls
+            // 
+            this.panelControls.Location = new System.Drawing.Point(0, 207);
+            this.panelControls.Name = "panelControls";
+            this.panelControls.Size = new System.Drawing.Size(540, 48);
+            this.panelControls.TabIndex = 1;
+            this.panelControls.Controls.Add(this.buttonPlay);
+            this.panelControls.Controls.Add(this.buttonStop);
+            this.panelControls.Dock = Majorsilence.Forms.DockStyle.Bottom;
             // 
             // buttonPlay
             // 
-            this.buttonPlay.Anchor = ((Majorsilence.Forms.AnchorStyles)((Majorsilence.Forms.AnchorStyles.Bottom | Majorsilence.Forms.AnchorStyles.Right)));
-            this.buttonPlay.Location = new System.Drawing.Point(462, 228);
+            this.buttonPlay.Location = new System.Drawing.Point(8, 6);
             this.buttonPlay.Name = "buttonPlay";
-            this.buttonPlay.Size = new System.Drawing.Size(75, 23);
-            this.buttonPlay.TabIndex = 1;
-            this.buttonPlay.Text = "Play";
-            this.buttonPlay.UseVisualStyleBackColor = true;
+            this.buttonPlay.Size = new System.Drawing.Size(36, 36);
+            this.buttonPlay.TabIndex = 0;
+            this.buttonPlay.AccessibleName = "Play";
+            this.buttonPlay.Icon = Majorsilence.Media.PlayerControls.MediaIcon.Play;
+            this.buttonPlay.IconSize = 20;
             this.buttonPlay.Click += new System.EventHandler(this.buttonPlay_Click);
             // 
             // buttonStop
             // 
-            this.buttonStop.Anchor = ((Majorsilence.Forms.AnchorStyles)((Majorsilence.Forms.AnchorStyles.Bottom | Majorsilence.Forms.AnchorStyles.Right)));
-            this.buttonStop.Location = new System.Drawing.Point(367, 228);
+            this.buttonStop.Location = new System.Drawing.Point(52, 6);
             this.buttonStop.Name = "buttonStop";
-            this.buttonStop.Size = new System.Drawing.Size(75, 23);
-            this.buttonStop.TabIndex = 2;
-            this.buttonStop.Text = "Stop";
-            this.buttonStop.UseVisualStyleBackColor = true;
+            this.buttonStop.Size = new System.Drawing.Size(36, 36);
+            this.buttonStop.TabIndex = 1;
+            this.buttonStop.AccessibleName = "Stop";
+            this.buttonStop.Icon = Majorsilence.Media.PlayerControls.MediaIcon.Stop;
+            this.buttonStop.IconSize = 20;
             this.buttonStop.Click += new System.EventHandler(this.buttonStop_Click);
             // 
             // WinFormMPlayerControl
             // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
-            this.AutoScaleMode = Majorsilence.Forms.AutoScaleMode.Font;
-            this.Controls.Add(this.buttonStop);
-            this.Controls.Add(this.buttonPlay);
+            this.AutoScaleMode = Majorsilence.Forms.AutoScaleMode.None;
             this.Controls.Add(this.panelVideo);
+            this.Controls.Add(this.panelControls);
             this.Name = "WinFormMPlayerControl";
             this.Size = new System.Drawing.Size(540, 255);
             this.SizeChanged += new System.EventHandler(this.WinFormMPlayerControl_SizeChanged);
+            this.panelControls.ResumeLayout(false);
             this.ResumeLayout(false);
-
         }
 
         #endregion
 
         private Majorsilence.Forms.Panel panelVideo;
-        private Majorsilence.Forms.Button buttonPlay;
-        private Majorsilence.Forms.Button buttonStop;
+        private Majorsilence.Forms.Panel panelControls;
+        private Majorsilence.Media.PlayerControls.MediaIconButton buttonPlay;
+        private Majorsilence.Media.PlayerControls.MediaIconButton buttonStop;
     }
 }

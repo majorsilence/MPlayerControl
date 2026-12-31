@@ -141,9 +141,6 @@ public class MpvDiscover : Discover
          */
         _mpv = new Mpv(libmpvPath);
 
-        // Must be set before initializeation
-        _mpv.SetOption("frames", MpvFormat.MPV_FORMAT_INT64, 148);
-
         _mpv.Initialize();
 
         _mpv.SetOption("wid", MpvFormat.MPV_FORMAT_INT64, -1);
@@ -154,26 +151,36 @@ public class MpvDiscover : Discover
 
         // HACK: wait for video to load
         Thread.Sleep(1000);
-        //_mpv.SetProperty ("pause", MpvFormat.MPV_FORMAT_STRING, "yes");
 
-        Width = _mpv.GetPropertyInt("video-params/w");
-        Height = _mpv.GetPropertyInt("video-params/h");
-        AspectRatio = _mpv.GetPropertyFloat("video-params/aspect");
+        // Everything below stays readable while paused, and there is nothing to keep decoding for. (Not
+        // the "frames" option: that ends an audio-only file at once, leaving nothing to read.)
+        _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "yes");
 
-        var bits = _mpv.GetPropertyInt("track-list/1/demux-bitrate"); //_mpv.GetPropertyInt("audio-bitrate");
+        // Any of these can be missing from a file that plays perfectly well: audio has no video
+        // parameters, and most mkv files do not say what their bitrate is. They are left at 0 then.
+        _mpv.TryGetPropertyInt("video-params/w", out var width);
+        _mpv.TryGetPropertyInt("video-params/h", out var height);
+        _mpv.TryGetPropertyFloat("video-params/aspect", out var aspectRatio);
+        Width = width;
+        Height = height;
+        AspectRatio = aspectRatio;
+
+        _mpv.TryGetPropertyInt("track-list/1/demux-bitrate", out var bits); //_mpv.GetPropertyInt("audio-bitrate");
 
         //int bytes = Bits2Bytes (bits);
         //int kb = Bytes2Kilobytes (bytes);
         //_AudioBitrate = (int)Math.Round (bits / 1024m, 0);
         AudioBitrate = bits;
-        AudioSampleRate = _mpv.GetPropertyInt("audio-params/samplerate");
+        _mpv.TryGetPropertyInt("audio-params/samplerate", out var sampleRate);
+        AudioSampleRate = sampleRate;
         Length = _mpv.GetPropertyInt("duration");
 
         //_fps = _mpv.GetPropertyInt ("container-fps");
-        FPS = _mpv.GetPropertyInt("container-fps");
+        _mpv.TryGetPropertyInt("container-fps", out var fps);
+        FPS = fps;
         _mpv.TryGetPropertyInt("video-bitrate", out _VideoBitrate);
 
-        var videoFormat = _mpv.GetProperty("video-format");
+        _mpv.TryGetProperty("video-format", out var videoFormat);
         if (!string.IsNullOrWhiteSpace(videoFormat)) Video = true;
 
 
@@ -219,7 +226,7 @@ public class MpvDiscover : Discover
         }
 
 
-        if (AspectRatio == 0.0)
+        if (AspectRatio == 0.0 && Height > 0)
         {
             AspectRatio = Width / (float)Height;
             if (AspectRatio <= 1.5) AspectRatio = ScreenAspectRatio.FourThree;
@@ -230,7 +237,7 @@ public class MpvDiscover : Discover
     {
         // Cleanup
 
-        _mpv.Dispose();
+        _mpv?.Dispose();
     }
 
     protected virtual void Dispose(bool disposing)
@@ -238,7 +245,7 @@ public class MpvDiscover : Discover
         if (disposed)
             return;
 
-        if (disposing) _mpv.Dispose();
+        if (disposing) _mpv?.Dispose();
 
         disposed = true;
     }

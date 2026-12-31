@@ -111,4 +111,8 @@
     <!-- Was implicit via UseWindowsForms; Properties\Settings.Designer.cs needs ApplicationSettingsBase. -->
     <PackageReference Include="System.Configuration.ConfigurationManager" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Themes\MediaTheme.cs" Link="Themes\MediaTheme.cs" />
+    <EmbeddedResource Include="..\Themes\media-dark.css" Link="Themes\media-dark.css" LogicalName="media-dark.css" />
+  </ItemGroup>
 </Project>
