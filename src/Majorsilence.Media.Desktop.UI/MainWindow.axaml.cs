@@ -66,7 +66,11 @@ namespace Majorsilence.Media.Desktop.UI
 
         private void play_VideoExited(object sender, MplayerEvent e)
         {
-            this._play.Stop();
+            // Raised on a background thread. Play and Stop run on this one, so nothing can change after the check.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (!e.IsStale) this._play.Stop();
+            });
         }
     }
 }

@@ -246,7 +246,12 @@ public class Mpv : IDisposable
         _mpvObserveProperty = (MpvObserveProperty)GetDllType(typeof(MpvObserveProperty), "mpv_observe_property");
 
         if (_mpvCreate == null || _mpvInitialize == null || _mpvTerminateDestroy == null)
+        {
+            // Safe to unload only here, before anything in it has run.
+            NativeLibrary.Free(_libMpvDll);
+            _libMpvDll = IntPtr.Zero;
             throw new MPlayerControlException($"This file is not a libmpv library: {_libMpvPath}");
+        }
     }
 
     public void DoMpvCommand(params string[] args)
