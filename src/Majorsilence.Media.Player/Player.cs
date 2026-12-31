@@ -48,6 +48,8 @@ namespace Majorsilence.Media.Player
         private int _currentTime = 0;
         private float _currentPositionSeconds = 0f;
         private bool _muted = false;
+        // The backend was replaced while muted; the new one starts with sound (see PlayFileAsync).
+        private bool _restoreMute = false;
         private bool _opening = false;
         private Majorsilence.Forms.Timer _hideControlsTimer;
         private System.Drawing.Point _lastMousePosition;
@@ -147,8 +149,24 @@ namespace Majorsilence.Media.Player
         /// <summary>
         /// Starts the backend named in the settings, replacing the one in use.
         /// </summary>
-        private void CreatePlayer()
+        /// <returns>False if the backend could not be started. The one in use is then left alone.</returns>
+        private bool CreatePlayer()
         {
+            string path = Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath;
+            Majorsilence.Media.Videos.Player replacement;
+            try
+            {
+                replacement = Majorsilence.Media.Videos.PlayerFactory.Get(panelVideo.Handle.ToInt64(), path);
+            }
+            catch (Exception ex)
+            {
+                Logging.Instance.WriteLine(ex);
+                UpdateControls();
+                MessageBox.Show("Could not start the player " + path + Environment.NewLine + Environment.NewLine + ex.Message,
+                    "MediaPlayer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+
             if (this._play != null)
             {
                 this._videoView.SetPlayer(null);
@@ -158,7 +176,9 @@ namespace Majorsilence.Media.Player
                 this._play = null;
             }
 
-            this._play = Majorsilence.Media.Videos.PlayerFactory.Get(panelVideo.Handle.ToInt64(), Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath);
+            this._play = replacement;
+            _restoreMute = _muted;
+            ClearTracks();
 
             // PlayerFactory returns null for a path that names neither mplayer nor libmpv, i.e. the
             // properties dialog was cancelled without picking one. Leave the UI up rather than crash.
@@ -171,6 +191,7 @@ namespace Majorsilence.Media.Player
 
             this.ResetTime();
             UpdateControls();
+            return true;
         }
 
         private bool DrawsInWindow => (this._play as MpvPlayer)?.Renderer != null;
@@ -194,6 +215,9 @@ namespace Majorsilence.Media.Player
             btnPlay.AccessibleName = status == MediaStatus.Playing ? "Pause" : "Play";
             btnPlay.Enabled = this._play != null && !_opening;
             btnLoadFile.Enabled = this._play != null && !_opening;
+            btnPlayerProperties.Enabled = !_opening;
+            comboBoxAudioTracks.Enabled = active;
+            comboBoxSubtitles.Enabled = active;
             btnStop.Enabled = active;
             btnRewind.Enabled = active;
             btnFastforward.Enabled = active;
@@ -237,21 +261,24 @@ namespace Majorsilence.Media.Player
 
         private void play_VideoExited(object sender, MplayerEvent e)
         {
-            this._play.Stop();
-            UpdateControls();
-            this.ResetTime();
-
-            if (this._playOnceAndClose != true) return;
             try
             {
+                this.Invoke((MethodInvoker)delegate
+                    {
+                        // Play and Stop run on this thread too, so nothing can change after this check.
+                        if (sender != this._play || e.IsStale) return;
 
-                this.Invoke(new MethodInvoker(Close));
+                        this._play.Stop();
+                        UpdateControls();
+                        this.ResetTime();
+
+                        if (this._playOnceAndClose) Close();
+                    });
             }
             catch (Exception ex)
             {
                 Logging.Instance.WriteLine(ex);
             }
-
         }
 
         private void _play_CurrentPosition(object sender, MplayerEvent e)
@@ -298,6 +325,12 @@ namespace Majorsilence.Media.Player
 
                 this._play.Play(this._filePath);
                 this._play.Volume(trackBarVolume.Value);
+                if (_restoreMute)
+                {
+                    // Mute() is a toggle, so only once for each new backend.
+                    this._play.Mute();
+                    _restoreMute = false;
+                }
                 lblVideoLength.Text = TimeConversion.ConvertTimeHHMMSS(_videoSettings.Length);
 
                 ShowTracks();
@@ -343,6 +376,15 @@ namespace Majorsilence.Media.Player
             comboBoxSubtitles.ValueMember = "ID";
             comboBoxSubtitles.DataSource = subtitles;
             comboBoxSubtitles.Visible = subtitles.Count > 1;
+        }
+
+        // Track ids belong to the backend that found them.
+        private void ClearTracks()
+        {
+            comboBoxAudioTracks.DataSource = null;
+            comboBoxAudioTracks.Visible = false;
+            comboBoxSubtitles.DataSource = null;
+            comboBoxSubtitles.Visible = false;
         }
 
         private static string TrackName(string name, string language, string fallback)
@@ -585,12 +627,17 @@ namespace Majorsilence.Media.Player
 
         private void btnPlayerProperties_Click(object sender, EventArgs e)
         {
+            // The file being opened was examined by the current backend, so it cannot be replaced now.
+            if (_opening) return;
+
             string previousPath = Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath;
             using var dlg = new PlayerProperties();
             if (dlg.ShowDialog() == DialogResult.OK
-                && Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath != previousPath)
+                && Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath != previousPath
+                && !CreatePlayer())
             {
-                CreatePlayer();
+                Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath = previousPath;
+                Majorsilence.Media.Player.Properties.Settings.Default.Save();
             }
         }
 
@@ -640,7 +687,7 @@ namespace Majorsilence.Media.Player
 
         private void comboBoxAudioTracks_SelectedIndexChanged(object sender, EventArgs e)
         {
-
+            if (this._play == null || this._play.CurrentStatus == MediaStatus.Stopped) return;
             if (comboBoxAudioTracks.SelectedIndex == -1)
             {
                 return;
@@ -652,7 +699,7 @@ namespace Majorsilence.Media.Player
 
         private void comboBoxSubtitles_SelectedIndexChanged(object sender, EventArgs e)
         {
-
+            if (this._play == null || this._play.CurrentStatus == MediaStatus.Stopped) return;
             if (comboBoxSubtitles.SelectedIndex == -1)
             {
                 return;

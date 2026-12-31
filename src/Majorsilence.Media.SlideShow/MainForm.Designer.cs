@@ -72,9 +72,10 @@ namespace Majorsilence.Media.SlideShow
             // 
             // lblPhotos
             // 
+            this.lblPhotos.Anchor = ((Majorsilence.Forms.AnchorStyles)(Majorsilence.Forms.AnchorStyles.Top | Majorsilence.Forms.AnchorStyles.Left | Majorsilence.Forms.AnchorStyles.Right));
             this.lblPhotos.Location = new System.Drawing.Point(20, 18);
             this.lblPhotos.Name = "lblPhotos";
-            this.lblPhotos.Size = new System.Drawing.Size(480, 32);
+            this.lblPhotos.Size = new System.Drawing.Size(574, 32);
             this.lblPhotos.CssClass = "muted";
             this.lblPhotos.Text = "Add photos, or drop them on the list. They play in this order.";
             this.lblPhotos.TextAlign = Majorsilence.Forms.ContentAlignment.MiddleLeft;

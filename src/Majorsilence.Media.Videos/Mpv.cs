@@ -25,6 +25,10 @@ public class Mpv : IDisposable
     private MpvTerminateDestroy _mpvTerminateDestroy;
     private bool disposed;
 
+    // The position timer calls in from its own thread, and using a destroyed mpv handle crashes the
+    // process. Calls share this lock; destroying the handle waits for them and turns later ones away.
+    private readonly ReaderWriterLockSlim _handleLock = new(LockRecursionPolicy.SupportsRecursion);
+
     public Mpv(string libMpvPath)
     {
         _libMpvPath = libMpvPath;
@@ -33,11 +37,6 @@ public class Mpv : IDisposable
             _mpvTerminateDestroy(_mpvHandle);
 
         LoadMpvDynamic();
-        if (_libMpvDll == IntPtr.Zero)
-        {
-            Console.WriteLine("libmpvdll null");
-            return;
-        }
 
         _mpvHandle = _mpvCreate.Invoke();
         Thread.Sleep(1000);
@@ -61,27 +60,43 @@ public class Mpv : IDisposable
 
     ~Mpv()
     {
-        if (_mpvHandle != IntPtr.Zero) _mpvTerminateDestroy(_mpvHandle);
+        Dispose(false);
     }
 
     protected virtual void Dispose(bool disposing)
     {
-        if (disposed)
-            return;
+        _handleLock.EnterWriteLock();
+        try
+        {
+            if (disposed) return;
+            disposed = true;
 
-        if (disposing)
-            if (_mpvHandle != IntPtr.Zero)
-                _mpvTerminateDestroy(_mpvHandle);
+            if (_mpvHandle != IntPtr.Zero) _mpvTerminateDestroy(_mpvHandle);
+        }
+        finally
+        {
+            _handleLock.ExitWriteLock();
+        }
+    }
 
-        disposed = true;
+    // Runs a call into libmpv, or returns an error code if the handle is gone.
+    private int WithHandle(Func<int> call)
+    {
+        _handleLock.EnterReadLock();
+        try
+        {
+            return disposed || _mpvHandle == IntPtr.Zero ? (int)MpvError.MPV_ERROR_UNINITIALIZED : call();
+        }
+        finally
+        {
+            _handleLock.ExitReadLock();
+        }
     }
 
     public int SetProperty(string name, MpvFormat format, string data)
     {
-        if (_mpvHandle == IntPtr.Zero) return -1;
-
         var bytes = GetUtf8Bytes(data);
-        return _mpvSetProperty(_mpvHandle, GetUtf8Bytes(name), (int)format, ref bytes);
+        return WithHandle(() => _mpvSetProperty(_mpvHandle, GetUtf8Bytes(name), (int)format, ref bytes));
     }
 
     public string GetProperty(string name)
@@ -101,7 +116,7 @@ public class Mpv : IDisposable
     private int InternalGetProperty(string name, out string value)
     {
         var lpBuffer = IntPtr.Zero;
-        var returnValue = _mpvGetPropertyString(_mpvHandle, GetUtf8Bytes(name), (int)MpvFormat.MPV_FORMAT_STRING, ref lpBuffer);
+        var returnValue = WithHandle(() => _mpvGetPropertyString(_mpvHandle, GetUtf8Bytes(name), (int)MpvFormat.MPV_FORMAT_STRING, ref lpBuffer));
         var data = Marshal.PtrToStringUTF8(lpBuffer);
         _mpvFree(lpBuffer);
 
@@ -183,12 +198,12 @@ public class Mpv : IDisposable
 
     public int SetOption(string name, MpvFormat format, long data)
     {
-        return _mpvSetOption(_mpvHandle, GetUtf8Bytes(name), (int)format, ref data);
+        return WithHandle(() => _mpvSetOption(_mpvHandle, GetUtf8Bytes(name), (int)format, ref data));
     }
 
     public int SetOption(string name, MpvFormat format, string data)
     {
-        return _mpvSetOptionString(_mpvHandle, GetUtf8Bytes(name), GetUtf8Bytes(data));
+        return WithHandle(() => _mpvSetOptionString(_mpvHandle, GetUtf8Bytes(name), GetUtf8Bytes(data)));
     }
 
     /// <summary>
@@ -217,7 +232,7 @@ public class Mpv : IDisposable
         // LoadLibrary or libdl's dlopen -- and on glibc 2.34+ libdl.so is a link-time stub that
         // isn't installed at runtime, so dlopen through it failed outright.
         if (!NativeLibrary.TryLoad(_libMpvPath, out _libMpvDll))
-            _libMpvDll = IntPtr.Zero;
+            throw new MPlayerControlException($"The libmpv library could not be loaded: {_libMpvPath}");
 
         _mpvCreate = (MpvCreate)GetDllType(typeof(MpvCreate), "mpv_create");
         _mpvInitialize = (MpvInitialize)GetDllType(typeof(MpvInitialize), "mpv_initialize");
@@ -229,15 +244,16 @@ public class Mpv : IDisposable
         _mpvSetProperty = (MpvSetProperty)GetDllType(typeof(MpvSetProperty), "mpv_set_property");
         _mpvFree = (MpvFree)GetDllType(typeof(MpvFree), "mpv_free");
         _mpvObserveProperty = (MpvObserveProperty)GetDllType(typeof(MpvObserveProperty), "mpv_observe_property");
+
+        if (_mpvCreate == null || _mpvInitialize == null || _mpvTerminateDestroy == null)
+            throw new MPlayerControlException($"This file is not a libmpv library: {_libMpvPath}");
     }
 
     public void DoMpvCommand(params string[] args)
     {
-        if (_mpvHandle == IntPtr.Zero) return;
-
         IntPtr[] byteArrayPointers;
         var mainPtr = AllocateUtf8IntPtrArrayWithSentinel(args, out byteArrayPointers);
-        _mpvCommand(_mpvHandle, mainPtr);
+        WithHandle(() => _mpvCommand(_mpvHandle, mainPtr));
         foreach (var ptr in byteArrayPointers) Marshal.FreeHGlobal(ptr);
         Marshal.FreeHGlobal(mainPtr);
     }

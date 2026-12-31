@@ -237,7 +237,7 @@ public class MpvDiscover : Discover
     {
         // Cleanup
 
-        _mpv.Dispose();
+        _mpv?.Dispose();
     }
 
     protected virtual void Dispose(bool disposing)
@@ -245,7 +245,7 @@ public class MpvDiscover : Discover
         if (disposed)
             return;
 
-        if (disposing) _mpv.Dispose();
+        if (disposing) _mpv?.Dispose();
 
         disposed = true;
     }

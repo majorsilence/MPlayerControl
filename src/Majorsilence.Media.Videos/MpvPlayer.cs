@@ -36,6 +36,10 @@ public class MpvPlayer : IDisposable, Player
 
     private readonly Timer _currentPostionTimer;
     private bool _ended;
+
+    // Changes whenever playback is started or stopped, so that a timer tick which was already under way
+    // can tell that the end it saw belongs to an earlier playback.
+    private volatile int _playback;
     private bool _fullscreen;
     private readonly Mpv _mpv;
 
@@ -77,20 +81,28 @@ public class MpvPlayer : IDisposable, Player
 
         _mpv = new Mpv(libMpvPath);
 
-        // With no window to embed into, switch mpv's video output to the render API before it is
-        // initialized -- "libmpv" is the vo that hands frames back to us instead of drawing them
-        // into a window of its own. See MpvSoftwareRenderer for why wid embedding cannot work on a
-        // toolkit that composites its own surface.
-        if (!HasEmbeddingWindow)
+        try
         {
-            _mpv.SetOption("vo", MpvFormat.MPV_FORMAT_STRING, "libmpv");
+            // With no window to embed into, switch mpv's video output to the render API before it is
+            // initialized -- "libmpv" is the vo that hands frames back to us instead of drawing them
+            // into a window of its own. See MpvSoftwareRenderer for why wid embedding cannot work on a
+            // toolkit that composites its own surface.
+            if (!HasEmbeddingWindow)
+            {
+                _mpv.SetOption("vo", MpvFormat.MPV_FORMAT_STRING, "libmpv");
+            }
+
+            _mpv.Initialize();
+
+            if (!HasEmbeddingWindow)
+            {
+                Renderer = MpvSoftwareRenderer.TryCreate(_mpv);
+            }
         }
-
-        _mpv.Initialize();
-
-        if (!HasEmbeddingWindow)
+        catch
         {
-            Renderer = MpvSoftwareRenderer.TryCreate(_mpv);
+            _mpv.Dispose();
+            throw;
         }
 
         CurrentStatus = MediaStatus.Stopped;
@@ -144,12 +156,15 @@ public class MpvPlayer : IDisposable, Player
     /// <param name="filePath"></param>
     public void Play(string filePath)
     {
+        _playback++;
         if (MplayerRunning == false) InitializeMplayer();
 
         LoadFile(filePath);
 
         _mpv.SetProperty("pause", MpvFormat.MPV_FORMAT_STRING, "no");
 
+        // Again, for a tick during the load, which can still see the previous file.
+        _playback++;
         _ended = false;
         CurrentStatus = MediaStatus.Playing;
     }
@@ -238,6 +253,7 @@ public class MpvPlayer : IDisposable, Player
     /// </summary>
     public void Stop()
     {
+        _playback++;
         if (CurrentStatus != MediaStatus.Stopped)
         {
             // Not Pause(), which would resume a video that is already paused.
@@ -335,9 +351,9 @@ public class MpvPlayer : IDisposable, Player
     /// <remarks>Alternatively call the Dispose method.</remarks>
     ~MpvPlayer()
     {
-        // Cleanup
+        // Cleanup. The finalizer also runs when the constructor threw, before there was an _mpv.
 
-        _mpv.Dispose();
+        _mpv?.Dispose();
     }
 
     protected virtual void Dispose(bool disposing)
@@ -413,6 +429,7 @@ public class MpvPlayer : IDisposable, Player
 
     private void _currentPostionTimer_Elapsed(object sender, ElapsedEventArgs e)
     {
+        var playback = _playback;
         if (CurrentStatus == MediaStatus.Playing)
         {
             _currentPosition = _mpv.GetPropertyFloat("time-pos");
@@ -421,9 +438,10 @@ public class MpvPlayer : IDisposable, Player
 
             // The "keep-open" option leaves mpv paused on the last frame instead of closing the file.
             var ended = _mpv.TryGetProperty("eof-reached", out var eof) && eof == "yes";
+            if (playback != _playback) return;
             var justEnded = ended && !_ended;
             _ended = ended;
-            if (justEnded) VideoExited?.Invoke(this, new MplayerEvent("Exiting File"));
+            if (justEnded) VideoExited?.Invoke(this, new MplayerEvent("Exiting File", () => playback != _playback));
         }
     }
 }

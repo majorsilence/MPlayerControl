@@ -72,7 +72,9 @@ namespace Majorsilence.Media.Player
         {
             // PlayerFactory chooses the backend by these names, so anything else cannot be used.
             string path = textBox1.Text.Trim();
-            bool known = path.Contains("mplayer") || path.Contains("mpv");
+            // Only the Windows build of the library may be called just "mpv"; elsewhere that is the mpv program.
+            bool windows = Majorsilence.Media.Videos.PlatformCheck.RunningPlatform() == Majorsilence.Media.Videos.Platform.Windows;
+            bool known = path.Contains("mplayer") || path.Contains(windows ? "mpv" : "libmpv");
             lblStatus.Text = path == "" ? ""
                 : !System.IO.File.Exists(path) ? "There is no file at this path."
                 : !known ? "This file is not libmpv or MPlayer."

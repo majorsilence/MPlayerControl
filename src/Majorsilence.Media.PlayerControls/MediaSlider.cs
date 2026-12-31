@@ -27,7 +27,7 @@ namespace Majorsilence.Media.PlayerControls
 
         private bool DrawsFocus => Selected && ShowFocusCues;
 
-        // Horizontal only, which is all a transport bar needs. The geometry stays TrackBarRenderer's,
+        // Horizontal only, which is all a transport bar needs; a vertical one looks like a TrackBar. The geometry stays TrackBarRenderer's,
         // because TrackBar uses that for hit testing.
         private sealed class MediaSliderRenderer : TrackBarRenderer
         {
@@ -35,6 +35,12 @@ namespace Majorsilence.Media.PlayerControls
 
             protected override void Render(TrackBar control, PaintEventArgs e)
             {
+                if (control.Orientation == Orientation.Vertical)
+                {
+                    base.Render(control, e);
+                    return;
+                }
+
                 var track = GetTrackBounds(control);
                 var thumb = GetThumbBounds(control);
                 var middle = track.Top + track.Height / 2f;
