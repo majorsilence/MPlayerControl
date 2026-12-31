@@ -214,20 +214,15 @@ sudo apt-get install mplayer mencoder libmpv1 ffmpeg
 ```
 
 
-## Release build
+## Release
+
+1. Set `<Version>` in `src/Directory.Build.props` and merge that to `main`.
+2. Tag that commit with the same version and push the tag:
 
 ```bash
-cd Release-Builds
-./build-release.ps1
+git tag v27.0.0
+git push origin v27.0.0
 ```
 
-Upload nuget packages to nuget.org.
-
-
-bump version number.
-
-```
-./prepare-files-for-release.sh
-```
-
-Commit and push new version number for future developments
+The `Release` workflow builds the NuGet packages and attaches them to a draft GitHub release.
+Publishing the draft sends those packages to nuget.org.

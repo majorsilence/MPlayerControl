@@ -1,0 +1,99 @@
+name: Release
+
+# Builds the NuGet packages from a version tag and collects them into a DRAFT GitHub Release.
+#
+# - Tag push (v27.0.0 or 27.0.0) -> builds the packages and creates a draft GitHub Release with
+#                                   them attached.
+# - workflow_dispatch            -> same build, but no release: the packages are only uploaded as a
+#                                   workflow artifact.
+#
+# The version is set in ONE place, <Version> in src/Directory.Build.props, and the tag must equal it
+# (v27.0.0 or 27.0.0 for <Version>27.0.0</Version>). A tag that does not match fails the run before
+# anything is built. To release: commit the version bump, then tag that commit.
+#
+# Publishing to nuget.org is a SEPARATE workflow (publish-nuget.yml), triggered only when a human
+# clicks "Publish release" on the draft this workflow creates.
+
+on:
+  push:
+    # Both spellings, so a tag without the "v" still releases rather than silently doing nothing.
+    tags:
+      - 'v*'
+      - '[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  PROPS_FILE: src/Directory.Build.props
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+    - name: Read the version, and check the tag equals it
+      id: resolve
+      shell: bash
+      run: |
+        set -euo pipefail
+        VERSION=$(sed -n 's:.*<Version>[[:space:]]*\([^<[:space:]]*\)[[:space:]]*</Version>.*:\1:p' "$PROPS_FILE" | head -n1)
+        if [ -z "$VERSION" ]; then
+          echo "::error file=$PROPS_FILE::No <Version> found"
+          exit 1
+        fi
+        if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+          echo "::error file=$PROPS_FILE::Tag $GITHUB_REF_NAME does not match <Version>$VERSION</Version>. Commit the version bump, then tag that commit v$VERSION (delete this tag with: git push origin :refs/tags/$GITHUB_REF_NAME)."
+          exit 1
+        fi
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+    - name: Setup .NET
+      uses: actions/setup-dotnet@c2fa09f4bde5ebb9d1777cf28262a3eb3db3ced7  # v5.2.0
+      with:
+        dotnet-version: 10.0.x
+    # The projects set GeneratePackageOnBuild, with which "dotnet pack" does not build them first.
+    - name: Pack
+      shell: bash
+      env:
+        VERSION: ${{ steps.resolve.outputs.version }}
+      run: |
+        set -euo pipefail
+        for id in Majorsilence.Media.Images Majorsilence.Media.Videos Majorsilence.Media.PlayerControls; do
+          dotnet pack "src/$id/$id.csproj" -c Release -o release -p:GeneratePackageOnBuild=false
+          test -f "release/$id.$VERSION.nupkg"
+        done
+        ls -lh release
+    - name: Upload the packages
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: release
+        path: release/*
+        if-no-files-found: error
+
+  # Nothing here touches nuget.org -- see publish-nuget.yml.
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release
+    steps:
+    - name: Download the packages
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: release
+        path: release
+    - name: Create GitHub Release (draft)
+      uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      with:
+        name: MPlayerControl ${{ needs.build.outputs.version }}
+        generate_release_notes: true
+        draft: true
+        prerelease: ${{ contains(needs.build.outputs.version, '-') }}
+        files: release/*
+        fail_on_unmatched_files: true
