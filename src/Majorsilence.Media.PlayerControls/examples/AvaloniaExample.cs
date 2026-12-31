@@ -13,7 +13,7 @@
 //
 // The embedding snippet below (BuildPlayerHost/AttachToExistingPanel) was compiled against the
 // real published packages while writing this example; the whole-app-on-Avalonia option is not
-// duplicated here as code because it is exactly what src/MediaPlayer in this repo already is —
+// duplicated here as code because it is exactly what src/Majorsilence.Media.Player in this repo already is —
 // see Player.cs, Player.Designer.cs and Program.cs there for the complete, working version.
 
 using Majorsilence.Media.PlayerControls;

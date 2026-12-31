@@ -42,17 +42,17 @@ internal static class WholeAppOnUno
 }
 
 // The Uno application: once launched, install the Uno backend and show a Majorsilence.Forms window.
-internal sealed class MediaPlayerUnoApp : Application
+internal sealed class MediaPlayerUnoApp : Microsoft.UI.Xaml.Application
 {
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Backends.Platform.Backend = new UnoPlatformBackend();
+        Majorsilence.Forms.Backends.Platform.Backend = new UnoPlatformBackend();
         new MainForm().Show();
     }
 }
 
 // A Majorsilence.Forms.Form (WinForms-style API), not a WinUI window. Compare with the complete,
-// working version of this pattern at src/MediaPlayer/Player.cs in this repo, which adds
+// working version of this pattern at src/Majorsilence.Media.Player/Player.cs in this repo, which adds
 // play/pause/seek, a synced track bar, audio/subtitle track selection, and fullscreen.
 internal sealed class MainForm : Form
 {
@@ -79,6 +79,9 @@ internal static class EmbedInExistingUnoApp
 {
     private static Microsoft.UI.Xaml.FrameworkElement BuildPlayerHost()
     {
+        // Needed before SetPlayer, which starts a timer on the backend.
+        Majorsilence.Forms.Backends.Platform.Backend = new UnoPlatformBackend();
+
         var player = new WinFormMPlayerControl
         {
             VideoPath = @"C:\videos\sample.mp4",
@@ -86,8 +89,7 @@ internal static class EmbedInExistingUnoApp
         };
         player.SetPlayer(PlayerFactory.Get(player.Handle, player.MPlayerPath));
 
-        // ToUnoControl() installs the Uno backend automatically if none is configured yet, and
-        // hands back a real WinUI FrameworkElement you can drop into any XAML tree.
+        // ToUnoControl() hands back a real WinUI FrameworkElement you can drop into any XAML tree.
         return player.ToUnoControl();
     }
 

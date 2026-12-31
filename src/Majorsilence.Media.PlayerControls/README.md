@@ -114,6 +114,9 @@ dotnet add package Majorsilence.Forms.WinForms
 ```csharp
 using Majorsilence.Forms.WinForms;
 
+// Needed before SetPlayer. Skip it if your app already selects the backend.
+Majorsilence.Forms.Backends.Platform.Backend = new Majorsilence.Forms.WinForms.WinFormsPlatformBackend();
+
 var player = new Majorsilence.Media.PlayerControls.WinFormMPlayerControl { VideoPath = "...", MPlayerPath = "..." };
 player.SetPlayer(Majorsilence.Media.Videos.PlayerFactory.Get(player.Handle, player.MPlayerPath));
 
@@ -196,7 +199,7 @@ public static class Program
     }
 }
 
-public sealed class MediaPlayerUnoApp : Application
+public sealed class MediaPlayerUnoApp : Microsoft.UI.Xaml.Application
 {
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -213,6 +216,9 @@ in the Majorsilence.Forms repo for a complete, working app head rather than wiri
 
 ```csharp
 using Majorsilence.Forms.Uno;
+
+// Needed before SetPlayer. Skip it if your app already selects the backend.
+Majorsilence.Forms.Backends.Platform.Backend = new Majorsilence.Forms.Uno.UnoPlatformBackend();
 
 var player = new Majorsilence.Media.PlayerControls.WinFormMPlayerControl { VideoPath = "...", MPlayerPath = "..." };
 player.SetPlayer(Majorsilence.Media.Videos.PlayerFactory.Get(player.Handle, player.MPlayerPath));
