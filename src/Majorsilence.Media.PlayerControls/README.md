@@ -9,8 +9,8 @@ a WinForms-API-compatible UI toolkit that itself runs on more than one native wi
 That means `WinFormMPlayerControl`/`VideoView` are **not** `System.Windows.Forms` controls — they
 are `Majorsilence.Forms.Control`s — and the same control code runs unmodified on any of
 Majorsilence.Forms' backends: **WinForms** (real `System.Windows.Forms` windows), **Avalonia**
-(the default, cross-platform), and **Uno Platform**. Only how you *host* the control changes
-between them; this document covers all three.
+(the default, cross-platform), **Uno Platform** and **GTK 4**. Only how you *host* the control
+changes between them; this document covers all four.
 
 ## Install
 
@@ -28,7 +28,7 @@ the sections below.
   up already. Set `VideoPath`/`MPlayerPath` and call `SetPlayer`.
 - **`VideoView`** — just the video-painting surface, no chrome. Use this when you're building your
   own transport controls (play/pause/seek/track bar) against `Majorsilence.Media.Videos.Player`
-  directly — see [`src/Majorsilence.Media.Player/Player.cs`](../Majorsilence.Media.Player/Player.cs) in this repo for a
+  directly — see [`src/Majorsilence.Media.Player/Player.cs`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.Player/Player.cs) in this repo for a
   complete example with a synced track bar, fast-forward/rewind, audio-track and subtitle
   selection, and fullscreen.
 
@@ -57,7 +57,7 @@ player.SetPlayer(PlayerFactory.Get(player.Handle, player.MPlayerPath));
 surface, so a control has no native window of its own to hand mpv/mplayer for embedding —
 `VideoView` (already attached inside `WinFormMPlayerControl`) instead paints the frames the
 player renders into memory, so passing the zero handle through is what tells the backend to do
-that rather than open a separate native window. See [`VideoView.cs`](VideoView.cs).
+that rather than open a separate native window. See [`VideoView.cs`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.PlayerControls/VideoView.cs).
 
 Once `SetPlayer` has been called, either use the control's own Play/Stop buttons, or drive
 `Player` yourself (`Play`, `Pause`, `Stop`, `Seek`, the `CurrentPosition`/`VideoExited` events,
@@ -68,14 +68,14 @@ Once `SetPlayer` has been called, either use the control's own Play/Stop buttons
 **A — Majorsilence.Forms owns the whole app (simplest).** Write the app with the familiar
 WinForms-style Majorsilence.Forms API (`Form`, `Panel`, `Button`, `TrackBar`, ...) and drop
 `WinFormMPlayerControl` in like any other control — exactly what
-[`src/Majorsilence.Media.Player`](../Majorsilence.Media.Player) does. Only `Program.cs` (which backend package you reference,
-and one line selecting it) differs between WinForms/Avalonia/Uno.
+[`src/Majorsilence.Media.Player`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.Player) does. Only `Program.cs` (which backend package you reference,
+and one line selecting it) differs between WinForms/Avalonia/Uno/GTK 4.
 
 **B — Embed inside an app you already have.** If you have an existing native WinForms, Avalonia,
-or Uno app and just want the player inside one panel or window, wrap the control with
-`ToWinFormsControl()` / `ToAvaloniaControl()` / `ToUnoControl()`.
+Uno or GTK 4 app and just want the player inside one panel or window, wrap the control with
+`ToWinFormsControl()` / `ToAvaloniaControl()` / `ToUnoControl()` / `ToGtkWidget()`.
 
-Both are shown per-platform below, and as complete files in [`examples/`](examples).
+Both are shown per-platform below, and as complete files in [`examples/`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.PlayerControls/examples).
 
 ---
 
@@ -101,7 +101,7 @@ private static void Main()
 ```
 
 `MainForm` is an ordinary `Majorsilence.Forms.Form` containing a `WinFormMPlayerControl` —
-[`src/Majorsilence.Media.Player/Player.cs`](../Majorsilence.Media.Player/Player.cs) in this repo is a complete one (it
+[`src/Majorsilence.Media.Player/Player.cs`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.Player/Player.cs) in this repo is a complete one (it
 currently runs on the Avalonia backend by default; the `Backend = ...` line above is the only
 change needed to run that same form on real WinForms windows instead).
 
@@ -122,7 +122,7 @@ host.Dock = System.Windows.Forms.DockStyle.Fill;
 myExistingWinFormsForm.Controls.Add(host);
 ```
 
-Full example: [`examples/WinFormsExample.cs`](examples/WinFormsExample.cs).
+Full example: [`examples/WinFormsExample.cs`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.PlayerControls/examples/WinFormsExample.cs).
 
 ---
 
@@ -137,7 +137,7 @@ dotnet add package Majorsilence.Forms.Avalonia
 
 ### Whole app on Avalonia
 
-This is exactly what [`src/Majorsilence.Media.Player`](../Majorsilence.Media.Player) in this repo already does — see
+This is exactly what [`src/Majorsilence.Media.Player`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.Player) in this repo already does — see
 `Player.cs`/`Player.Designer.cs`/`Program.cs` for the complete player.
 
 ### Embed inside an existing (XAML) Avalonia app
@@ -156,8 +156,8 @@ myExistingAvaloniaPanel.Children.Add(hostControl);
 above (or alias one) rather than `using Avalonia.Controls;` and `using Majorsilence.Forms;`
 together unqualified, or the compiler can't tell them apart.
 
-Full example: [`examples/AvaloniaExample.cs`](examples/AvaloniaExample.cs).
-[`src/Majorsilence.Media.Desktop.UI`](../Majorsilence.Media.Desktop.UI) in this repo is a native
+Full example: [`examples/AvaloniaExample.cs`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.PlayerControls/examples/AvaloniaExample.cs).
+[`src/Majorsilence.Media.Desktop.UI`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.Desktop.UI) in this repo is a native
 Avalonia app; it currently paints video with its own hand-rolled control rather than hosting
 `WinFormMPlayerControl` this way, but it's the kind of app this embedding pattern is for.
 
@@ -221,14 +221,56 @@ Microsoft.UI.Xaml.FrameworkElement hostControl = player.ToUnoControl();
 MyExistingGrid.Children.Add(hostControl);
 ```
 
-Full example: [`examples/UnoExample.cs`](examples/UnoExample.cs).
+Full example: [`examples/UnoExample.cs`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.PlayerControls/examples/UnoExample.cs).
+
+---
+
+## GTK 4
+
+```bash
+dotnet add package Majorsilence.Forms
+dotnet add package Majorsilence.Forms.Gtk4
+```
+
+GTK 4 itself must be installed too (`libgtk-4-1` on Debian/Ubuntu, `gtk4` on Fedora/Arch). GTK 2 and 3 are not
+supported, so this replaces the old `MPlayerControl-Gtk` package only for apps that have moved to GTK 4.
+
+### Whole app on GTK 4
+
+```csharp
+using Majorsilence.Forms;
+using Majorsilence.Forms.Gtk4;
+
+Gtk4Application.Use();
+Application.Run(new MainForm());   // MainForm: a Majorsilence.Forms.Form containing WinFormMPlayerControl
+```
+
+### Embed inside an existing GTK 4 app
+
+For apps that use the [gir.core](https://github.com/gircore/gir.core) bindings:
+
+```csharp
+using Majorsilence.Forms.Gtk4;
+
+Gtk4Application.Use();   // needed before SetPlayer
+
+var player = new Majorsilence.Media.PlayerControls.WinFormMPlayerControl { VideoPath = "...", MPlayerPath = "..." };
+player.SetPlayer(Majorsilence.Media.Videos.PlayerFactory.Get(player.Handle, player.MPlayerPath));
+
+Gtk.Widget host = player.ToGtkWidget();
+host.Hexpand = true;
+host.Vexpand = true;
+myExistingBox.Append(host);
+```
+
+Full example: [`examples/Gtk4Example.cs`](https://github.com/majorsilence/MPlayerControl/blob/main/src/Majorsilence.Media.PlayerControls/examples/Gtk4Example.cs).
 
 ---
 
 ## mplayer / libmpv setup
 
 `Majorsilence.Media.Videos` (which `PlayerFactory` comes from) needs either `mplayer` or libmpv
-available — see the [top-level README](../../Readme.md#mplayer) for install/path/`LC_NUMERIC`
+available — see the [top-level README](https://github.com/majorsilence/MPlayerControl/blob/main/Readme.md#mplayer) for install/path/`LC_NUMERIC`
 details for each platform.
 
 ## Links
@@ -238,4 +280,4 @@ details for each platform.
 - [Majorsilence.Forms documentation](https://forms.majorsilence.com)
 - [Repository](https://github.com/majorsilence/MPlayerControl)
 
-Licensed under the LGPL v2.1 or later — see [`lgpl-2.1.txt`](../../lgpl-2.1.txt).
+Licensed under the LGPL v2.1 or later — see [`lgpl-2.1.txt`](https://github.com/majorsilence/MPlayerControl/blob/main/lgpl-2.1.txt).

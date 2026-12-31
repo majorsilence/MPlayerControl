@@ -3,7 +3,7 @@ This is a net6.0 wrapper library for MPlayer, libmpv, mencoder, and as of 1.8+ f
 There is a sample net6.0 winforms project included and it can play both audio and video files.
 
 `Majorsilence.Media.PlayerControls` (the `WinFormMPlayerControl`/`VideoView` controls) can be used from a WinForms,
-Avalonia, or Uno Platform app — either as the whole app, or embedded inside one you already have.
+Avalonia, Uno Platform, or GTK 4 app — either as the whole app, or embedded inside one you already have.
 See [`src/Majorsilence.Media.PlayerControls/README.md`](src/Majorsilence.Media.PlayerControls/README.md) for instructions and
 [`src/Majorsilence.Media.PlayerControls/examples`](src/Majorsilence.Media.PlayerControls/examples) for per-platform examples; both
 ship inside the `Majorsilence.Media.PlayerControls` NuGet package.

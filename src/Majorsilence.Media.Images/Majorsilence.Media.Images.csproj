@@ -5,7 +5,13 @@
         <Product>Majorsilence.Media.Images</Product>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+        <PackageLicenseExpression>LGPL-2.1-or-later</PackageLicenseExpression>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
     </PropertyGroup>
+    <ItemGroup>
+        <None Include="README.md" Pack="true" PackagePath="\" />
+        <None Include="..\..\lgpl-2.1.txt" Pack="true" PackagePath="\" Visible="false" />
+    </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Majorsilence.Forms" />
     </ItemGroup>
