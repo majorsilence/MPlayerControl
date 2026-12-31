@@ -1,0 +1,85 @@
+name: Publish to nuget.org
+
+# Publishes a release's NuGet packages to nuget.org with Trusted Publishing (OIDC): no long-lived
+# API key is stored in this repository.
+#
+# Trigger: only when a human clicks "Publish release" on a GitHub Release (release.yml creates
+# them as drafts on a tag push). Publishing the draft is the deliberate approval step; nothing
+# reaches nuget.org from pushing a tag or a branch.
+#
+# The packages pushed are the ones attached to the release -- the exact files reviewed on the
+# draft -- not a rebuild.
+#
+# One-time setup:
+#   1. nuget.org -> your username -> Trusted Publishing -> add a policy:
+#        Repository Owner: majorsilence
+#        Repository:       MPlayerControl
+#        Workflow File:    publish-nuget.yml
+#        Environment:      (blank; this workflow does not use one)
+#      The policy's owner must own every package id pushed (Majorsilence.Media.*).
+#   2. In this repository, set the Actions variable NUGET_USER to that nuget.org username
+#      (Settings -> Secrets and variables -> Actions -> Variables).
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # NuGet/login's OIDC token exchange
+      contents: read    # download the release's assets
+    steps:
+    - name: Download the release's packages
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'Majorsilence.Media.*.nupkg' --dir nupkg
+
+    # nuget.org versions are immutable, so refuse anything that does not carry this release's
+    # version rather than publish it by mistake.
+    - name: Check the packages match the release
+      shell: bash
+      env:
+        TAG: ${{ github.event.release.tag_name }}
+      run: |
+        set -euo pipefail
+        VERSION="${TAG#v}"
+        bad=0
+        for p in nupkg/*.nupkg; do
+          case "$p" in
+            *".$VERSION.nupkg") echo "ok   $p" ;;
+            *) echo "::error::$p is not version $VERSION"; bad=1 ;;
+          esac
+        done
+        exit $bad
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@c2fa09f4bde5ebb9d1777cf28262a3eb3db3ced7  # v5.2.0
+      with:
+        dotnet-version: 10.0.x
+
+    # Exchanges this job's short-lived GitHub OIDC token for a ~1-hour nuget.org API key, per
+    # the Trusted Publishing policy configured on nuget.org (see the header comment).
+    - name: NuGet login (OIDC -> temporary API key)
+      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+      id: login
+      with:
+        user: ${{ vars.NUGET_USER }}
+
+    - name: Push to nuget.org
+      env:
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+      run: |
+        dotnet nuget push "nupkg/*.nupkg" \
+          --api-key "$NUGET_API_KEY" \
+          --source https://api.nuget.org/v3/index.json \
+          --skip-duplicate
