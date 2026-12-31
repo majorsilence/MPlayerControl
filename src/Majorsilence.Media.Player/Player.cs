@@ -167,6 +167,19 @@ namespace Majorsilence.Media.Player
                 return false;
             }
 
+            // PlayerFactory returns null for a path that names neither mplayer nor libmpv.
+            if (replacement == null)
+            {
+                UpdateControls();
+                // Nothing to report at startup when the properties dialog was cancelled without picking one.
+                if (this._play != null || !string.IsNullOrEmpty(path))
+                {
+                    MessageBox.Show("Could not start the player " + path + Environment.NewLine + Environment.NewLine + "Choose a libmpv or MPlayer file.",
+                        "MediaPlayer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                return false;
+            }
+
             if (this._play != null)
             {
                 this._videoView.SetPlayer(null);
@@ -180,14 +193,9 @@ namespace Majorsilence.Media.Player
             _restoreMute = _muted;
             ClearTracks();
 
-            // PlayerFactory returns null for a path that names neither mplayer nor libmpv, i.e. the
-            // properties dialog was cancelled without picking one. Leave the UI up rather than crash.
-            if (this._play != null)
-            {
-                this._videoView.SetPlayer(this._play);
-                this._play.VideoExited += new MplayerEventHandler(play_VideoExited);
-                this._play.CurrentPosition += new MplayerEventHandler(_play_CurrentPosition);
-            }
+            this._videoView.SetPlayer(this._play);
+            this._play.VideoExited += new MplayerEventHandler(play_VideoExited);
+            this._play.CurrentPosition += new MplayerEventHandler(_play_CurrentPosition);
 
             this.ResetTime();
             UpdateControls();
@@ -632,9 +640,11 @@ namespace Majorsilence.Media.Player
 
             string previousPath = Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath;
             using var dlg = new PlayerProperties();
-            if (dlg.ShowDialog() == DialogResult.OK
-                && Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath != previousPath
-                && !CreatePlayer())
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+
+            // With no player running, saving the same path is a request to try it again.
+            bool changed = Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath != previousPath;
+            if ((changed || this._play == null) && !CreatePlayer())
             {
                 Majorsilence.Media.Player.Properties.Settings.Default.MPlayerPath = previousPath;
                 Majorsilence.Media.Player.Properties.Settings.Default.Save();
