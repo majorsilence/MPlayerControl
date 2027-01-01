@@ -7,6 +7,7 @@
     <Product>Majorsilence.Media.PlayerControls</Product>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>LGPL-2.1-or-later</PackageLicenseExpression>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugType>full</DebugType>
@@ -30,6 +31,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\lgpl-2.1.txt" Pack="true" PackagePath="\" Visible="false" />
     <None Include="examples/**/*.cs" Pack="true" PackagePath="examples\" />
   </ItemGroup>
   <ItemGroup>

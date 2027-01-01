@@ -1,9 +1,9 @@
-This is a net6.0 wrapper library for MPlayer, libmpv, mencoder, and as of 1.8+ ffmpeg, and ffprobe support has been added.
+This is a .NET 8 and .NET 10 wrapper library for MPlayer, libmpv, mencoder, and as of 1.8+ ffmpeg, and ffprobe support has been added.
 
-There is a sample net6.0 winforms project included and it can play both audio and video files.
+There is a sample player included, built with Majorsilence.Forms, and it can play both audio and video files.
 
 `Majorsilence.Media.PlayerControls` (the `WinFormMPlayerControl`/`VideoView` controls) can be used from a WinForms,
-Avalonia, or Uno Platform app — either as the whole app, or embedded inside one you already have.
+Avalonia, Uno Platform, or GTK 4 app — either as the whole app, or embedded inside one you already have.
 See [`src/Majorsilence.Media.PlayerControls/README.md`](src/Majorsilence.Media.PlayerControls/README.md) for instructions and
 [`src/Majorsilence.Media.PlayerControls/examples`](src/Majorsilence.Media.PlayerControls/examples) for per-platform examples; both
 ship inside the `Majorsilence.Media.PlayerControls` NuGet package.
@@ -32,6 +32,20 @@ This is a personal project that as of 2022 is just for me to play around with th
 ![MediaPlayer screeenshot](https://raw.githubusercontent.com/majorsilence/MPlayerControl/main/MediaPlayer.webp)
 
 # Downloads
+
+The libraries are on nuget.org:
+
+* [Majorsilence.Media.Videos](https://www.nuget.org/packages/Majorsilence.Media.Videos) - playback, file details and conversion
+* [Majorsilence.Media.PlayerControls](https://www.nuget.org/packages/Majorsilence.Media.PlayerControls) - player controls
+* [Majorsilence.Media.Images](https://www.nuget.org/packages/Majorsilence.Media.Images) - image resizing and filters
+
+They are licensed under the LGPL v2.1 or later, see [`lgpl-2.1.txt`](lgpl-2.1.txt).
+
+## Version 27.0.1
+
+* The NuGet packages include their license and a readme.
+* `Majorsilence.Media.PlayerControls` has instructions and an example for GTK 4, replacing `MPlayerControl-Gtk`.
+* The WinForms and Uno embedding examples select their backend before calling `SetPlayer`.
 
 ## Version 27.0.0
 
@@ -93,7 +107,7 @@ Majorsilence.Media.Videos requires "mplayer.exe" to exist in the same directory 
 Initial mpv support has been added.
 Majorsilence.Media.Videos needs the libmpv path set and he following environment variable set.
 
-The LC_NUMERIC environment variable must be set to "C" before running an that uses LibMPlayerCommon and libmpv.
+The LC_NUMERIC environment variable must be set to "C" before running an application that uses Majorsilence.Media.Videos and libmpv.
 
 ```
 LC_NUMERIC=C
@@ -220,8 +234,8 @@ sudo apt-get install mplayer mencoder libmpv1 ffmpeg
 2. Tag that commit with the same version and push the tag:
 
 ```bash
-git tag v27.0.0
-git push origin v27.0.0
+git tag v27.0.1
+git push origin v27.0.1
 ```
 
 The `Release` workflow builds the NuGet packages and attaches them to a draft GitHub release.

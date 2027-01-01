@@ -11,10 +11,8 @@
 //   dotnet add package Majorsilence.Forms
 //   dotnet add package Majorsilence.Forms.WinForms
 //
-// Majorsilence.Forms.WinForms is Windows-only and, as of this writing, not yet published to
-// nuget.org — build it from the Majorsilence.Forms repo's src/Majorsilence.Forms.WinForms
-// project until it ships, or use the Avalonia example in the meantime; the control code below
-// is identical either way.
+// Majorsilence.Forms.WinForms is Windows-only. Use the Avalonia example on other platforms; the
+// control code below is identical either way.
 
 using System;
 using Majorsilence.Media.PlayerControls;
@@ -31,14 +29,14 @@ internal static class WholeAppOnWinForms
     private static void Main()
     {
         // This is the only line that differs from running the same MainForm on Avalonia or Uno.
-        Backends.Platform.Backend = new WinFormsPlatformBackend();
+        Majorsilence.Forms.Backends.Platform.Backend = new WinFormsPlatformBackend();
 
         Application.Run(new MainForm());
     }
 }
 
 // A Majorsilence.Forms.Form (WinForms-style API), not a System.Windows.Forms.Form. Compare with
-// the complete, working version of this pattern at src/MediaPlayer/Player.cs in this repo, which
+// the complete, working version of this pattern at src/Majorsilence.Media.Player/Player.cs in this repo, which
 // adds play/pause/seek, a synced track bar, audio/subtitle track selection, and fullscreen.
 internal sealed class MainForm : Form
 {
@@ -65,6 +63,9 @@ internal static class EmbedInExistingWinFormsApp
 {
     private static System.Windows.Forms.Control BuildPlayerHost()
     {
+        // Needed before SetPlayer, which starts a timer on the backend.
+        Majorsilence.Forms.Backends.Platform.Backend = new WinFormsPlatformBackend();
+
         var player = new WinFormMPlayerControl
         {
             VideoPath = @"C:\videos\sample.mp4",
@@ -72,8 +73,7 @@ internal static class EmbedInExistingWinFormsApp
         };
         player.SetPlayer(PlayerFactory.Get(player.Handle, player.MPlayerPath));
 
-        // ToWinFormsControl() installs the WinForms backend automatically if none is configured
-        // yet, and hands back a real System.Windows.Forms.Control you can drop anywhere.
+        // ToWinFormsControl() hands back a real System.Windows.Forms.Control you can drop anywhere.
         System.Windows.Forms.Control host = player.ToWinFormsControl();
         host.Dock = System.Windows.Forms.DockStyle.Fill;
         return host;
